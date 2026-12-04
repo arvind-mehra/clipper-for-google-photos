@@ -1,0 +1,3126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Clipper for Google Photos</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect x='1' y='1' width='30' height='30' rx='7.5' fill='%2318181d'/><path fill-rule='evenodd' fill='%23f3f3f6' d='M7.5 10.5 H18.2 L15.4 23 H7.5 A2.2 2.2 0 0 1 5.3 20.8 V12.7 A2.2 2.2 0 0 1 7.5 10.5 Z M10 13.8 V19.7 L14.4 16.75 Z'/><path fill='%23e0a846' d='M20.4 9 H24.5 A2.2 2.2 0 0 1 26.7 11.2 V19.3 A2.2 2.2 0 0 1 24.5 21.5 H17.6 Z'/></svg>" />
+  <link rel="alternate icon" href="/icon.svg" />
+  <style>
+    :root {
+      --stone: #e6e6e1;
+      --stone-rail: #ddddda;
+      --stone-deep: #d2d2cc;
+      --paper: #f4f4f0;
+      --paper-low: #f0f0eb;
+      --paper-hi: #ffffff;
+      --well: #e9e9e3;
+      --ink: #181919;
+      --ink-2: #525450;
+      --ink-3: #5c5e59;
+      --line: #cdcdc6;
+      --lime: #d8ef2a;
+      --lime-hover: #cce31e;
+      --ok: #2e8540;
+      --ok-soft: rgba(46, 133, 64, 0.12);
+      --err: #c9413b;
+      --err-soft: rgba(201, 65, 59, 0.11);
+      --sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", sans-serif;
+      --mono: "SF Mono", ui-monospace, Menlo, Monaco, Consolas, monospace;
+      --r: 18px;
+      --r-md: 12px;
+      --r-sm: 9px;
+    }
+
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; }
+    body {
+      font-family: var(--sans);
+      background: var(--stone);
+      color: var(--ink);
+      font-size: 13px;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+      padding: 0;
+      overflow: hidden;
+    }
+    @media (max-width: 1080px) {
+      body { height: auto; min-height: 100vh; overflow: auto; }
+    }
+
+    .mono {
+      font-family: var(--mono);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .app {
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+
+    /* Top bar */
+    .top-bar {
+      position: relative;
+      height: 64px;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 12px;
+      padding: 0 16px;
+      flex-shrink: 0;
+    }
+    .brand {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      pointer-events: none;
+    }
+    .brand-mark {
+      width: 26px;
+      height: 26px;
+      border-radius: 8px;
+      background: var(--paper-hi);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .brand-sub { font-weight: 400; color: var(--ink-3); }
+    .brand-title {
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      color: var(--ink);
+      white-space: nowrap;
+    }
+
+    .rail-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .rail-pill {
+      height: 32px;
+      padding: 0 14px 0 12px;
+      border-radius: 999px;
+      border: none;
+      background: var(--paper);
+      color: var(--ink-2);
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      cursor: pointer;
+      outline: none;
+      white-space: nowrap;
+      transition: background 0.14s ease, color 0.14s ease;
+    }
+    .rail-pill:hover:not(:disabled) { background: var(--paper-hi); color: var(--ink); }
+    .rail-pill.active,
+    .rail-pill.active:hover:not(:disabled) {
+      background: var(--ink);
+      color: var(--paper-hi);
+    }
+    .rail-pill:focus-visible { box-shadow: 0 0 0 1.5px var(--ink); }
+
+    /* Main Stone Sheet */
+    .stone-sheet {
+      flex: 1;
+      min-height: 0;
+      background: var(--stone);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      position: relative;
+    }
+    @media (max-width: 1080px) {
+      .stone-sheet { min-height: 680px; }
+    }
+
+    /* Tactile Buttons & Inputs */
+    button {
+      appearance: none;
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      height: 32px;
+      padding: 0 13px;
+      background: var(--paper-low);
+      color: var(--ink);
+      border: none;
+      border-radius: var(--r-sm);
+      cursor: pointer;
+      outline: none;
+      white-space: nowrap;
+      transition: background 0.14s ease, transform 0.1s ease, box-shadow 0.14s ease;
+    }
+    button:hover:not(:disabled) { background: var(--paper-hi); }
+    button:active:not(:disabled) { transform: scale(0.985); }
+    button:focus-visible { box-shadow: 0 0 0 1.5px var(--ink); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    button.primary {
+      background: var(--ink);
+      color: var(--paper-hi);
+      font-weight: 600;
+      border-radius: 999px;
+    }
+    button.primary:hover:not(:disabled) { background: #2c2e2d; }
+    button.lime-btn {
+      background: var(--ink);
+      color: var(--paper-hi);
+      font-weight: 600;
+      border-radius: 999px;
+    }
+    button.lime-btn:hover:not(:disabled) { background: #2c2e2d; }
+    button.pill { border-radius: 999px; }
+    button.ghost {
+      background: transparent;
+      color: var(--ink-2);
+      height: 29px;
+      padding: 0 10px;
+      border-radius: var(--r-sm);
+    }
+    button.ghost:hover:not(:disabled) {
+      background: rgba(24, 25, 25, 0.06);
+      color: var(--ink);
+    }
+    button.sm {
+      height: 28px;
+      padding: 0 12px;
+      font-size: 11.5px;
+      border-radius: 999px;
+    }
+    button.icon-circle {
+      width: 36px;
+      height: 36px;
+      padding: 0;
+      border-radius: 50%;
+      background: var(--ink);
+      color: var(--paper-hi);
+    }
+    button.icon-circle:hover:not(:disabled) {
+      background: #2c2e2d;
+      transform: scale(1.04);
+    }
+    button.icon-soft {
+      width: 31px;
+      height: 31px;
+      padding: 0;
+      border-radius: 50%;
+      background: var(--paper);
+      color: var(--ink-2);
+    }
+    button.icon-soft:hover:not(:disabled) {
+      background: var(--paper-hi);
+      color: var(--ink);
+    }
+    button.flash-ok {
+      background: var(--lime);
+      color: var(--ink);
+    }
+
+    input[type="text"] {
+      width: 100%;
+      height: 36px;
+      padding: 0 12px;
+      background: var(--paper-hi);
+      border: 1px solid rgba(24, 25, 25, 0.14);
+      border-radius: var(--r-sm);
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 12px;
+      outline: none;
+      box-shadow: inset 0 1px 2px rgba(24, 25, 25, 0.04);
+      transition: border-color 0.14s ease, box-shadow 0.14s ease;
+    }
+    input[type="text"]::placeholder {
+      color: var(--ink-3);
+      opacity: 0.85;
+    }
+    input[type="text"]:focus {
+      border-color: var(--ink);
+      box-shadow: 0 0 0 1px var(--ink);
+    }
+
+    .btn-spin {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      border: 1.8px solid currentColor;
+      border-top-color: transparent;
+      flex-shrink: 0;
+      animation: spin 0.7s linear infinite;
+    }
+    .spin {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      border: 2px solid rgba(255, 255, 255, 0.22);
+      border-top-color: var(--lime);
+      animation: spin 0.75s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Onboarding / OAuth & Account */
+    .onboard-wrap {
+      flex: 1;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      overflow-y: auto;
+    }
+    .onboard-card {
+      width: 100%;
+      max-width: 560px;
+      background: var(--paper);
+      border-radius: var(--r);
+      padding: 24px;
+    }
+    .onboard-card h2 {
+      margin: 0 0 4px;
+      font-size: 17px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+    }
+    .onboard-card p.sub {
+      margin: 0 0 16px;
+      font-size: 12.5px;
+      color: var(--ink-2);
+    }
+    .onboard-step {
+      background: var(--stone);
+      border-radius: var(--r-md);
+      padding: 14px;
+      margin-bottom: 10px;
+    }
+    .onboard-step:last-child { margin-bottom: 0; }
+    .onboard-step-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .setup-help {
+      margin-bottom: 12px;
+      padding: 14px 16px;
+      background: var(--paper);
+      border-radius: var(--r-md);
+      font-size: 12.5px;
+      color: var(--ink-2);
+    }
+    .setup-help summary {
+      cursor: pointer;
+      font-weight: 600;
+      color: var(--ink);
+      list-style-position: inside;
+    }
+    .setup-help .why { margin: 8px 0 10px; }
+    .setup-help ol { margin: 0; padding: 0; list-style: none; counter-reset: step; }
+    .setup-help li {
+      counter-increment: step;
+      position: relative;
+      padding: 0 0 12px 30px;
+      line-height: 1.5;
+    }
+    .setup-help li::before {
+      content: counter(step);
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: var(--ink);
+      color: var(--paper-hi);
+      font-size: 11px;
+      font-weight: 600;
+      display: grid;
+      place-items: center;
+    }
+    .setup-help li b.head { display: block; color: var(--ink); }
+    .setup-help a { color: var(--ink); font-weight: 600; text-underline-offset: 2px; }
+    .setup-help .note { font-size: 12px; color: var(--ink-3); }
+    .setup-help .foot {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      padding-top: 10px;
+      border-top: 1px solid var(--line);
+      font-size: 12px;
+      color: var(--ink-3);
+    }
+    .warn-note {
+      margin-top: 10px;
+      font-size: 12px;
+      color: var(--ink-3);
+      line-height: 1.45;
+    }
+    .account-email { font-size: 12.5px; color: var(--ink-2); }
+    .dropzone {
+      border: 1.5px dashed #b9bab2;
+      border-radius: var(--r-sm);
+      background: var(--paper);
+      padding: 15px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.14s, background 0.14s;
+    }
+    .dropzone:hover, .dropzone.dragover {
+      border-color: var(--ink);
+      background: var(--paper-hi);
+    }
+
+    /* Empty Stage */
+    .empty-stage {
+      flex: 1;
+      display: grid;
+      place-items: center;
+      padding: 32px;
+      text-align: center;
+    }
+    .empty-card {
+      background: var(--paper);
+      border-radius: var(--r);
+      padding: 30px 34px;
+      max-width: 430px;
+    }
+
+    /* Classic 3-Pane Studio inside Warm Stone Sheet */
+    .workspace {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 272px minmax(0, 1fr) 340px;
+      gap: 16px;
+      padding: 0 16px 16px;
+      min-height: 0;
+    }
+    @media (max-width: 1080px) {
+      .workspace { grid-template-columns: 1fr; padding: 10px; }
+    }
+
+    /* Left Pane: Videos Card (Matching Right Paper Cards) */
+    .sources-col {
+      background: var(--paper);
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      border-radius: var(--r);
+    }
+    .col-head {
+      padding: 16px 16px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .col-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--ink);
+    }
+    .col-sub {
+      font-size: 12px;
+      color: var(--ink-3);
+      font-weight: 500;
+    }
+    .pick-wrap {
+      padding: 0 12px 12px;
+      flex-shrink: 0;
+    }
+    .pick-btn {
+      width: 100%;
+      height: 34px;
+      border-radius: 999px;
+      background: var(--ink);
+      color: var(--paper-hi);
+      font-weight: 600;
+    }
+    .pick-btn:hover:not(:disabled) {
+      background: #2c2e2d;
+    }
+    .picker-hint {
+      margin-top: 7px;
+      padding: 6px 10px;
+      border-radius: var(--r-sm);
+      background: var(--paper);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 11.5px;
+      color: var(--ink-2);
+    }
+    .picker-hint-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .picker-hint a,
+    .picker-hint button {
+      font-size: 11.5px;
+      height: auto;
+      padding: 0;
+      background: transparent;
+      color: var(--ink);
+      font-weight: 600;
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+    .picker-hint button { color: var(--ink-3); text-decoration: none; }
+    .picker-hint button:hover { background: transparent; color: var(--ink); }
+
+    .source-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 0 12px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    @media (max-width: 1080px) {
+      .source-list { max-height: 220px; }
+    }
+    .source-row {
+      width: 100%;
+      padding: 7px 8px;
+      background: transparent;
+      border: none;
+      border-radius: var(--r-md);
+      display: grid;
+      grid-template-columns: 64px minmax(0, 1fr);
+      align-items: center;
+      column-gap: 10px;
+      text-align: left;
+      cursor: pointer;
+      outline: none;
+      transition: background 0.12s ease;
+    }
+    .source-row:hover { background: var(--well); }
+    .source-row:focus-visible { box-shadow: 0 0 0 1.5px var(--ink); }
+    .source-row.active { background: var(--paper-hi); box-shadow: 0 1px 3px rgba(24, 25, 25, 0.06); }
+    .source-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      min-width: 0;
+    }
+    .source-name {
+      flex: 1;
+      min-width: 0;
+      font-size: 12.5px;
+      font-weight: 500;
+      color: var(--ink);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .source-row.active .source-name { font-weight: 600; }
+    .source-thumb {
+      position: relative;
+      width: 64px;
+      height: 48px;
+      border-radius: 8px;
+      background: var(--stone-deep);
+      overflow: hidden;
+    }
+    .source-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .source-thumb .dur {
+      position: absolute;
+      right: 3px;
+      bottom: 3px;
+      padding: 0 4px;
+      border-radius: 4px;
+      background: rgba(16, 17, 17, 0.78);
+      color: #fff;
+      font-family: var(--mono);
+      font-size: 10px;
+      line-height: 15px;
+    }
+    .source-body { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+    .source-file {
+      font-size: 11.5px;
+      color: var(--ink-3);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .source-remove {
+      flex-shrink: 0;
+      width: 20px;
+      height: 20px;
+      padding: 0;
+      border-radius: 50%;
+      background: transparent;
+      color: var(--ink-3);
+      font-size: 11.5px;
+      opacity: 0;
+      outline: none;
+      transition: opacity 0.12s, background 0.12s, color 0.12s;
+    }
+    .source-row:hover .source-remove,
+    .source-row:focus-within .source-remove,
+    .source-row.active .source-remove { opacity: 0.72; }
+    .source-remove:focus-visible {
+      opacity: 1 !important;
+      box-shadow: 0 0 0 1.5px var(--ink);
+    }
+    .source-remove:hover {
+      opacity: 1 !important;
+      background: var(--stone-deep);
+      color: var(--ink);
+    }
+    .source-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 11.5px;
+      color: var(--ink-3);
+    }
+    .source-status {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 11.5px;
+    }
+    .st-queued, .st-running { color: var(--ink); font-weight: 600; }
+    .st-failed { color: var(--err); font-weight: 600; }
+    .st-saved { color: var(--ok); font-weight: 600; }
+
+    /* Quiet Status Footer at bottom of Videos Sidebar */
+    .sidebar-footer {
+      padding: 12px 16px 16px;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 11.5px;
+      color: var(--ink-2);
+      flex-shrink: 0;
+    }
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--ink-3);
+      flex-shrink: 0;
+    }
+    .status-dot.ok { background: var(--ok); }
+    .status-dot.warn { background: #c58a11; }
+    .status-dot.err { background: var(--err); }
+
+    /* Center Pane: Stage + Specimen Telemetry + Clean Scrubber */
+    .stage-col {
+      background: transparent;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      padding: 16px 0 0;
+      gap: 12px;
+    }
+    .stage-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      min-height: 20px;
+      flex-shrink: 0;
+    }
+    .stage-title {
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--ink);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .stage-telemetry {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-shrink: 0;
+    }
+    .stage-meta {
+      font-size: 11.5px;
+      color: var(--ink-2);
+      white-space: nowrap;
+    }
+
+    .monitor-wrap {
+      flex: 1;
+      min-height: 200px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      container-type: size;
+    }
+    @media (max-width: 1080px) {
+      .monitor-wrap { flex: none; height: min(56vw, 60vh); }
+    }
+    .monitor-frame {
+      --ar: 1.7778;
+      position: relative;
+      aspect-ratio: var(--ar);
+      width: min(100cqw, calc(100cqh * var(--ar)));
+      background: #101111;
+      border-radius: var(--r);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      cursor: pointer;
+    }
+    video {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+      outline: none;
+    }
+    .monitor-overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(16, 17, 17, 0.92);
+      color: #f4f4f0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 24px;
+      text-align: center;
+      z-index: 6;
+      cursor: default;
+    }
+    .monitor-loading {
+      position: absolute;
+      inset: 0;
+      background: rgba(16, 17, 17, 0.72);
+      color: #e6e6e1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      z-index: 5;
+      pointer-events: none;
+      font-size: 12px;
+    }
+
+    /* Tactile Capsule Trim Deck */
+    .edits-deck {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+    .tc-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .tc-live {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--ink);
+    }
+    .tc-live span.total {
+      color: var(--ink-3);
+      font-weight: 400;
+    }
+    .tc-range-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+    .tc-range-text {
+      font-size: 11.5px;
+      color: var(--ink-2);
+    }
+    .slice-chip {
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: var(--paper);
+      color: var(--ink);
+      font-size: 11.5px;
+      font-weight: 600;
+    }
+
+    .zoom-dock {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      background: var(--paper);
+      border-radius: 999px;
+      padding: 2px;
+    }
+    .zoom-dock button {
+      height: 24px;
+      min-width: 24px;
+      padding: 0 8px;
+      border-radius: 999px;
+      background: transparent;
+      color: var(--ink-2);
+      font-size: 11.5px;
+    }
+    .zoom-dock button:hover:not(:disabled) { background: var(--paper-hi); color: var(--ink); }
+    .zoom-dock button:disabled { opacity: 0.4; }
+    .zoom-level { font-family: var(--mono); font-size: 11.5px; color: var(--ink-3); padding: 0 4px; min-width: 34px; text-align: center; }
+
+    .timeline-ruler {
+      position: relative;
+      height: 15px;
+      user-select: none;
+      pointer-events: none;
+    }
+    .timeline-ruler span {
+      position: absolute;
+      bottom: 0;
+      transform: translateX(-50%);
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--ink-3);
+      white-space: nowrap;
+    }
+    .timeline-ruler span::after {
+      content: "";
+      position: absolute;
+      left: 50%;
+      top: 100%;
+      width: 1px;
+      height: 4px;
+      background: var(--line);
+    }
+    .timeline-track {
+      position: relative;
+      height: 58px;
+      background: var(--paper);
+      border-radius: 11px;
+      cursor: crosshair;
+      user-select: none;
+      margin-top: 4px;
+    }
+    .track-film {
+      position: absolute;
+      inset: 0;
+      border-radius: 11px;
+      overflow: hidden;
+      display: flex;
+      pointer-events: none;
+      background: var(--stone-deep);
+    }
+    .track-film div {
+      flex: 1 1 0;
+      min-width: 0;
+      height: 100%;
+      background: #3a3b3a center / cover no-repeat;
+      border-right: 1px solid rgba(16, 17, 17, 0.35);
+      opacity: 0.92;
+    }
+    .track-film div.loading { background-color: var(--stone-deep); }
+    .track-film div:last-child { border-right: none; }
+    .track-preview {
+      position: absolute;
+      bottom: calc(100% + 26px);
+      transform: translateX(-50%);
+      width: 168px;
+      border-radius: 8px;
+      overflow: hidden;
+      background: #101111 center / cover no-repeat;
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.28);
+      border: 2px solid var(--paper-hi);
+      pointer-events: none;
+      z-index: 7;
+    }
+    .timeline-overview {
+      position: relative;
+      height: 8px;
+      margin-top: 6px;
+      border-radius: 999px;
+      background: var(--paper);
+      cursor: pointer;
+    }
+    .overview-window {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      border-radius: 999px;
+      background: var(--ink-3);
+      opacity: 0.55;
+    }
+    .overview-range {
+      position: absolute;
+      top: 2px;
+      bottom: 2px;
+      border-radius: 999px;
+      background: var(--lime);
+    }
+    .overview-head {
+      position: absolute;
+      top: -2px;
+      bottom: -2px;
+      width: 2px;
+      background: var(--ink);
+    }
+    .track-queued {
+      position: absolute;
+      top: 5px;
+      bottom: 5px;
+      background: rgba(24, 25, 25, 0.10);
+      border-top: 2px solid var(--lime);
+      border-radius: 6px;
+      pointer-events: auto;
+      cursor: pointer;
+      transition: background 0.12s ease;
+      z-index: 2;
+    }
+    .track-queued:hover { background: rgba(24, 25, 25, 0.18); }
+    .track-range {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      background: rgba(216, 239, 42, 0.16);
+      border-top: 3px solid var(--lime);
+      border-bottom: 3px solid var(--lime);
+      border-radius: 8px;
+      cursor: pointer;
+      z-index: 3;
+    }
+    .track-range.dragging { cursor: grabbing; }
+    .range-handle {
+      position: absolute;
+      top: -1px;
+      bottom: -1px;
+      width: 11px;
+      background: var(--ink);
+      cursor: ew-resize;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 4;
+      transition: background 0.12s;
+    }
+    .range-handle::after {
+      content: "";
+      width: 2px;
+      height: 12px;
+      border-radius: 2px;
+      background: rgba(255, 255, 255, 0.72);
+    }
+    .range-handle:hover, .range-handle.active { background: #313332; }
+    .range-handle.left { left: -5px; border-radius: 7px 3px 3px 7px; }
+    .range-handle.right { right: -5px; border-radius: 3px 7px 7px 3px; }
+    .track-range.cut-left { border-top-left-radius: 0; border-bottom-left-radius: 0; }
+    .track-range.cut-right { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+    .track-range.cut-left .range-handle.left,
+    .track-range.cut-right .range-handle.right { display: none; }
+
+    .track-hover-tip {
+      position: absolute;
+      top: -28px;
+      transform: translateX(-50%);
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: var(--ink);
+      color: var(--paper-hi);
+      font-family: var(--mono);
+      font-size: 11.5px;
+      pointer-events: none;
+      white-space: nowrap;
+      z-index: 6;
+    }
+    .track-head {
+      position: absolute;
+      top: -4px;
+      bottom: -4px;
+      width: 2px;
+      margin-left: -1px;
+      border-radius: 2px;
+      background: #fff;
+      box-shadow: 0 0 0 1px rgba(16, 17, 17, 0.85);
+      pointer-events: none;
+      z-index: 5;
+    }
+    .track-head::before {
+      content: "";
+      position: absolute;
+      top: -3px;
+      left: 50%;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--ink);
+      border: 1.5px solid #ffffff;
+      transform: translateX(-50%);
+    }
+
+    .transport-bar {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      gap: 10px;
+    }
+    .transport-dock {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      background: var(--paper);
+      border-radius: 999px;
+      padding: 3px;
+    }
+    .transport-dock.left { justify-self: start; }
+    .transport-dock.center { justify-self: center; gap: 3px; }
+    .transport-dock.right { justify-self: end; }
+    .transport-dock .dock-btn {
+      height: 28px;
+      padding: 0 10px;
+      border-radius: 999px;
+      background: transparent;
+      color: var(--ink-2);
+      font-size: 11.5px;
+      font-weight: 500;
+    }
+    .transport-dock .dock-btn:hover:not(:disabled) {
+      background: var(--paper-hi);
+      color: var(--ink);
+    }
+    .transport-dock .dock-icon {
+      width: 28px;
+      height: 28px;
+      padding: 0;
+      border-radius: 50%;
+      background: transparent;
+      color: var(--ink-2);
+    }
+    .transport-dock .dock-icon:hover:not(:disabled) {
+      background: var(--paper-hi);
+      color: var(--ink);
+    }
+    .transport-dock .icon-circle {
+      width: 32px;
+      height: 32px;
+      margin: 0 2px;
+    }
+    @media (max-width: 780px) {
+      .transport-bar {
+        grid-template-columns: 1fr;
+        justify-items: center;
+        gap: 8px;
+      }
+      .transport-dock.left,
+      .transport-dock.center,
+      .transport-dock.right { justify-self: center; }
+    }
+
+    /* Right Pane: Clip Details Paper Card + Queue/Downloads Tray */
+    .inspector-col {
+      background: transparent;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      min-height: 0;
+    }
+    @media (max-width: 1080px) {
+      .inspector-col { padding: 0; }
+    }
+
+    .form-section {
+      background: var(--paper);
+      border-radius: var(--r);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      flex-shrink: 0;
+    }
+    .tray-section {
+      background: var(--paper-low);
+      border-radius: var(--r);
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      min-height: 170px;
+      overflow: hidden;
+    }
+    .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .field label {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--ink-2);
+      margin-bottom: 6px;
+    }
+
+    .seg {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      background: var(--well);
+      border-radius: 999px;
+      padding: 3px;
+      gap: 3px;
+    }
+    .seg button {
+      height: 28px;
+      padding: 0 8px;
+      border: none;
+      background: transparent;
+      color: var(--ink-2);
+      font-size: 11.5px;
+      border-radius: 999px;
+    }
+    .seg button:hover:not(:disabled) { background: rgba(24, 25, 25, 0.06); color: var(--ink); }
+    .seg button.active,
+    .seg button.active:hover:not(:disabled) {
+      background: var(--paper-hi);
+      color: var(--ink);
+      font-weight: 600;
+      box-shadow: 0 1px 2px rgba(24, 25, 25, 0.08);
+    }
+    .quality-hint {
+      font-size: 12px;
+      color: var(--ink-2);
+      margin-top: 6px;
+      line-height: 1.4;
+    }
+
+    .tabs-head {
+      padding: 12px 12px 8px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .tab-bar {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      background: var(--stone-rail);
+      border-radius: 999px;
+      padding: 3px;
+      margin-left: auto;
+      flex-shrink: 0;
+    }
+    .tab-btn {
+      height: 28px;
+      padding: 0 14px;
+      border: none;
+      background: transparent;
+      color: var(--ink-2);
+      font-size: 11.5px;
+      font-weight: 500;
+      border-radius: 999px;
+    }
+    .tab-btn:hover:not(:disabled) { background: rgba(24, 25, 25, 0.07); color: var(--ink); }
+    .tab-btn.active,
+    .tab-btn.active:hover:not(:disabled) {
+      background: var(--ink);
+      color: var(--paper-hi);
+      font-weight: 600;
+    }
+
+    .tab-body {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      padding: 4px 12px 12px;
+    }
+    .flat-row {
+      background: var(--paper-hi);
+      padding: 10px 12px;
+      border-radius: var(--r-md);
+      margin-bottom: 5px;
+      transition: background 0.12s;
+    }
+    .flat-row:hover { background: #fbfbfa; }
+    .queue-row { cursor: pointer; }
+    .row-finder {
+      height: 22px;
+      padding: 0 8px;
+      font-size: 11.5px;
+      color: var(--ink-2);
+      background: var(--well);
+      border-radius: 999px;
+    }
+    .row-finder:hover {
+      color: var(--paper-hi);
+      background: var(--ink);
+    }
+
+    .prog-track {
+      height: 4px;
+      background: var(--well);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 7px;
+    }
+    .prog-fill { height: 100%; background: var(--ink); transition: width 0.25s ease; }
+
+    @keyframes queueIn {
+      0% { opacity: 0; transform: translateY(-5px); background: rgba(223, 248, 40, 0.35); }
+      60% { opacity: 1; transform: translateY(0); background: rgba(223, 248, 40, 0.25); }
+      100% { opacity: 1; transform: translateY(0); background: var(--paper-hi); }
+    }
+    @keyframes jobDone {
+      0% { background: rgba(223, 248, 40, 0.35); }
+      55% { background: var(--ok-soft); }
+      100% { background: var(--paper-hi); }
+    }
+    @keyframes countPop {
+      0% { transform: scale(1); }
+      45% { transform: scale(1.18); }
+      100% { transform: scale(1); }
+    }
+    .anim-queue-in { animation: queueIn 0.65s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+    .anim-job-done { animation: jobDone 1.0s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+    .pulse-count { display: inline-block; animation: countPop 0.35s ease-out; }
+    @media (prefers-reduced-motion: reduce) {
+      .anim-queue-in, .anim-job-done, .pulse-count, .spin, .btn-spin { animation: none !important; }
+      button, .flat-row, .source-row, .source-remove, .track-queued, .prog-fill, .range-handle { transition: none !important; }
+      button:active:not(:disabled), button.icon-circle:hover:not(:disabled) { transform: none !important; }
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      max-width: 360px;
+      background: var(--ink);
+      color: var(--paper-hi);
+      border-left: 4px solid #e66a65;
+      border-radius: var(--r-sm);
+      padding: 10px 14px;
+      box-shadow: 0 14px 34px rgba(0, 0, 0, 0.28);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 12.5px;
+      z-index: 99;
+    }
+    .toast button.ghost { color: rgba(255, 255, 255, 0.72); }
+    .toast button.ghost:hover { color: #ffffff; background: rgba(255, 255, 255, 0.1); }
+    .toast.ok { border-left-color: var(--lime); }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <!-- Top Sculpted Folder-Tab + Single Account Action -->
+    <header class="top-bar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="17" height="12" viewBox="4.5 8.5 23 15">
+            <path fill-rule="evenodd" fill="#181919" d="M7.5 10.5 H18.2 L15.4 23 H7.5 A2.2 2.2 0 0 1 5.3 20.8 V12.7 A2.2 2.2 0 0 1 7.5 10.5 Z M10 13.8 V19.7 L14.4 16.75 Z"/>
+            <path fill="#7a8c00" d="M20.4 9 H24.5 A2.2 2.2 0 0 1 26.7 11.2 V19.3 A2.2 2.2 0 0 1 24.5 21.5 H17.6 Z"/>
+          </svg>
+        </span>
+        <span class="brand-title">Clipper <span class="brand-sub">for Google Photos</span></span>
+      </div>
+
+      <div class="rail-actions">
+        <button id="btn-change-creds" class="rail-pill hidden" onclick="toggleOnboarding()">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+          </svg>
+          <span id="account-label">Account</span>
+        </button>
+      </div>
+    </header>
+
+    <div class="stone-sheet">
+      <!-- Onboarding / OAuth & Account -->
+      <section id="onboarding-view" class="onboard-wrap hidden">
+        <div class="onboard-card">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <h2 id="onboard-title">Connect Google Photos</h2>
+            <button id="btn-close-onboard" class="ghost hidden" onclick="toggleOnboarding(false)">Done</button>
+          </div>
+          <p class="sub">Everything stays on this computer, in <span class="mono">.secrets/</span>. The app can only see the videos you pick.</p>
+
+          <div class="onboard-step">
+            <div class="onboard-step-head">
+              <span>1. Your Google OAuth client file</span>
+              <span id="onboard-creds-status" style="font-weight:500; color:var(--ink-3);">Required</span>
+            </div>
+            <details id="setup-help" class="setup-help">
+              <summary>Before you start: create your own Google OAuth client (about 5 minutes, once)</summary>
+              <p class="why">Google requires every copy of this app to use its own OAuth client. It's free and takes about five minutes.</p>
+              <ol>
+                <li><b class="head">Create a project</b>Open the <a href="https://console.cloud.google.com/projectcreate" target="_blank" rel="noopener">Google Cloud Console</a> and create a new project. Any name works, for example "Clipper". Keep it selected at the top of the page for the next steps.</li>
+                <li><b class="head">Enable the Google Photos Picker API</b>Open the <a href="https://console.cloud.google.com/apis/library/photospicker.googleapis.com" target="_blank" rel="noopener">Google Photos Picker API</a> page in the API Library and click <b>Enable</b>. If the link doesn't land there, search the API Library for "Google Photos Picker API". (Not the "Photos Library API", which this app doesn't use.)</li>
+                <li><b class="head">Set up sign-in</b>Open <a href="https://console.cloud.google.com/auth/overview" target="_blank" rel="noopener">Google Auth Platform</a> and click <b>Get started</b>. Give it any app name and your email, and choose <b>External</b> as the audience. Then go to <b>Audience → Test users</b> and add your own Google account.</li>
+                <li><b class="head">Create the client and download it</b>Go to <a href="https://console.cloud.google.com/auth/clients/create" target="_blank" rel="noopener">Clients → Create client</a>, choose <b>Desktop app</b>, and click <b>Create</b>. Click <b>Download JSON</b> straight from the dialog that appears: Google may not let you download the secret again later.</li>
+              </ol>
+              <p class="note" style="margin:0 0 10px;">These steps match the Google Cloud Console as of December 2026. Google moves things around now and then, so names and buttons may differ a little.</p>
+              <div class="foot">
+                <span>Then drop the downloaded <span class="mono">client_secret_….json</span> below. Keep it private.</span>
+                <a href="https://github.com/arvind-mehra/clipper-for-google-photos#setup" target="_blank" rel="noopener" style="white-space:nowrap;">Full guide ↗</a>
+              </div>
+            </details>
+
+            <div id="dropzone" class="dropzone" onclick="document.getElementById('file-creds').click()">
+              <div style="font-weight:600;">Drop <span class="mono">client_secret_*.json</span> here or click to browse</div>
+              <div style="font-size:12px; color:var(--ink-3); margin-top:2px;">The "Desktop app" client you downloaded from Google Cloud</div>
+              <input id="file-creds" type="file" accept=".json,application/json" class="hidden" onchange="uploadCredsFile(this.files[0])" />
+            </div>
+            <div style="display:flex; gap:6px; margin-top:8px;">
+              <input id="input-creds-path" type="text" class="mono" placeholder="Or paste path: ~/Downloads/client_secret_....json" />
+              <button onclick="saveCredsPath()">Load</button>
+            </div>
+          </div>
+
+          <div class="onboard-step">
+            <div class="onboard-step-head">
+              <span>2. Sign in with Google</span>
+              <span id="onboard-auth-status" style="font-weight:500; color:var(--ink-3);">Waiting</span>
+            </div>
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:12px;">
+              <span id="auth-hint" style="font-size:12px; color:var(--ink-2);">Load your OAuth JSON above first.</span>
+              <div style="display:flex; align-items:center; gap:8px; flex-shrink:0;">
+                <button id="btn-signin" class="primary" onclick="startAuth()" disabled>Sign in with Google</button>
+                <button id="btn-logout" class="ghost hidden" onclick="logout()">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+                    <polyline points="16 17 21 12 16 7"></polyline>
+                    <line x1="21" y1="12" x2="9" y2="12"></line>
+                  </svg>
+                  Sign out
+                </button>
+              </div>
+            </div>
+            <div id="signin-note" class="warn-note">Google will show <b>"Google hasn't verified this app"</b>. That's expected: the app is the one you just created. Click <b>Continue</b>. While it's in Testing mode, Google asks you to sign in again about once a week.</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Main Studio -->
+      <main id="main-view" class="hidden" style="flex:1; display:flex; flex-direction:column; min-height:0;">
+        <!-- Empty State -->
+        <div id="empty-studio" class="empty-stage">
+          <div class="empty-card">
+            <div style="font-size:17px; font-weight:600; letter-spacing:-0.02em; margin-bottom:6px;">Pick a video to start clipping</div>
+            <div style="color:var(--ink-2); font-size:13px; margin-bottom:18px;">
+              Select one or more videos from Google Photos. Only the timestamps you scrub and cut get downloaded.
+            </div>
+            <button id="btn-pick-empty" class="lime-btn" onclick="startPicker()">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+                <line x1="12" y1="5" x2="12" y2="19"></line>
+                <line x1="5" y1="12" x2="19" y2="12"></line>
+              </svg>
+              Pick Videos
+            </button>
+            <div id="picker-hint-empty" class="picker-hint hidden" style="margin-top:12px; justify-content:center; gap:14px;">
+              <span>Finish selecting in Google Photos</span>
+              <span class="picker-hint-actions">
+                <a id="picker-reopen-empty" href="#" target="_blank" rel="noopener">Re-open</a>
+                <button type="button" onclick="cancelPicker()">Cancel</button>
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3-Column Studio -->
+        <div id="workspace" class="workspace hidden">
+          <!-- Left: Videos Sidebar -->
+          <aside class="sources-col">
+            <div class="col-head">
+              <span class="col-title">Videos</span>
+              <span id="source-count" class="col-sub mono">0</span>
+            </div>
+
+            <div class="pick-wrap">
+              <button id="btn-pick" class="pick-btn" onclick="startPicker()">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+                  <line x1="12" y1="5" x2="12" y2="19"></line>
+                  <line x1="5" y1="12" x2="19" y2="12"></line>
+                </svg>
+                Pick Videos
+              </button>
+              <div id="picker-hint" class="picker-hint hidden">
+                <span>Waiting for tab…</span>
+                <span class="picker-hint-actions">
+                  <a id="picker-reopen" href="#" target="_blank" rel="noopener">Re-open</a>
+                  <button type="button" onclick="cancelPicker()">Cancel</button>
+                </span>
+              </div>
+            </div>
+
+            <div id="video-list" class="source-list"></div>
+
+            <div class="sidebar-footer" title="Connection and local ffmpeg status">
+              <span id="status-dot" class="status-dot"></span>
+              <span id="status-text" style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">Checking…</span>
+            </div>
+          </aside>
+
+          <!-- Center: Video Stage + Capsule Trimmer -->
+          <section class="stage-col">
+            <div class="stage-head">
+              <span id="video-title" class="stage-title"></span>
+              <div class="stage-telemetry">
+                <span id="meta-summary" class="stage-meta mono"></span>
+                <button id="btn-retry-probe" class="sm lime-btn hidden" onclick="retrySelectedVideo()">Retry</button>
+              </div>
+            </div>
+
+            <div class="monitor-wrap">
+            <div id="monitor-frame" class="monitor-frame" onclick="togglePlay()" ondblclick="toggleFullscreen()">
+              <video id="player" preload="metadata" playsinline></video>
+              <div id="monitor-loading" class="monitor-loading hidden">
+                <div class="spin"></div>
+                <span id="monitor-loading-msg">Loading video…</span>
+              </div>
+              <div id="monitor-error" class="monitor-overlay hidden" onclick="event.stopPropagation()">
+                <div style="font-weight:600;">Could not load video stream</div>
+                <div id="monitor-error-msg" style="font-size:12px; color:#c4c4be; max-width:380px;"></div>
+                <button class="lime-btn" onclick="retrySelectedVideo()">Retry Stream</button>
+              </div>
+            </div>
+            </div>
+
+            <div class="edits-deck">
+              <div class="tc-bar">
+                <div class="tc-live mono">
+                  <span id="tc-current">00:00:00.0</span>
+                  <span class="total"> / <span id="tc-total">--:--:--.-</span></span>
+                </div>
+                <div class="tc-range-group">
+                  <span id="slice-range" class="tc-range-text mono">00:00:00.0 → 00:00:15.0</span>
+                  <span id="slice-pill" class="slice-chip mono">15.0s clip</span>
+                  <div class="zoom-dock" aria-label="Timeline zoom">
+                    <button id="zoom-out" onclick="zoomBy(2)" title="Zoom out (−)" aria-label="Zoom out">−</button>
+                    <span id="zoom-level" class="zoom-level">1×</span>
+                    <button id="zoom-in" onclick="zoomBy(0.5)" title="Zoom in (+), or pinch / ⌘-scroll on the timeline" aria-label="Zoom in">+</button>
+                    <button onclick="zoomToClip()" title="Zoom to the selected clip (Z)">Clip</button>
+                    <button id="zoom-fit" onclick="zoomFit()" title="Show the whole video (0)">Fit</button>
+                  </div>
+                </div>
+              </div>
+
+              <div>
+              <div id="timeline-ruler" class="timeline-ruler" aria-hidden="true"></div>
+
+              <div id="timeline-track" class="timeline-track" title="Drag handles to trim · Click or drag to scrub · Shift+drag for a new range · Pinch or ⌘-scroll to zoom">
+                <div id="track-film" class="track-film" aria-hidden="true"></div>
+                <div id="timeline-queued-layer"></div>
+                <div id="timeline-range" class="track-range" style="left:0%; width:0%;">
+                  <div id="handle-in" class="range-handle left" title="Drag to adjust start"></div>
+                  <div id="handle-out" class="range-handle right" title="Drag to adjust end"></div>
+                </div>
+                <div id="timeline-playhead" class="track-head" style="left:0%;"></div>
+                <div id="timeline-hover-tip" class="track-hover-tip hidden">00:00:00.0</div>
+                <div id="timeline-preview" class="track-preview hidden"></div>
+              </div>
+              <div id="timeline-overview" class="timeline-overview hidden" title="Whole video. Click or drag to move the zoomed view.">
+                <div id="overview-range" class="overview-range"></div>
+                <div id="overview-window" class="overview-window"></div>
+                <div id="overview-head" class="overview-head"></div>
+              </div>
+              </div>
+
+              <div class="transport-bar">
+                <div class="transport-dock left">
+                  <button class="dock-icon" onclick="markIn()" title="Set Start at playhead (I)" aria-label="Set Start at playhead">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M10 5H6.5A1.5 1.5 0 0 0 5 6.5v11A1.5 1.5 0 0 0 6.5 19H10"></path>
+                      <path d="M13.5 8.5L19 12l-5.5 3.5V8.5z" fill="currentColor" stroke="none"></path>
+                    </svg>
+                  </button>
+                  <button class="dock-icon" onclick="markOut()" title="Set End at playhead (O)" aria-label="Set End at playhead">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M14 5h3.5A1.5 1.5 0 0 1 19 6.5v11a1.5 1.5 0 0 1-1.5 1.5H14"></path>
+                      <path d="M10.5 8.5L5 12l5.5 3.5V8.5z" fill="currentColor" stroke="none"></path>
+                    </svg>
+                  </button>
+                  <button class="dock-icon" onclick="previewClip()" title="Preview selected clip" aria-label="Preview selected clip">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <line x1="4.5" y1="6" x2="4.5" y2="18"></line>
+                      <line x1="19.5" y1="6" x2="19.5" y2="18"></line>
+                      <path d="M9 8.5L15.5 12 9 15.5V8.5z" fill="currentColor" stroke="none"></path>
+                    </svg>
+                  </button>
+                </div>
+
+                <div class="transport-dock center">
+                  <button class="dock-icon" onclick="seekRel(-5)" title="Back 5s (←)" aria-label="Back 5 seconds">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <polyline points="11 17 6 12 11 7"></polyline>
+                      <polyline points="18 17 13 12 18 7"></polyline>
+                    </svg>
+                  </button>
+                  <button class="dock-icon" onclick="stepFrame(-1)" title="Previous frame (,)" aria-label="Previous frame">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <polyline points="15 18 9 12 15 6"></polyline>
+                    </svg>
+                  </button>
+                  <button id="btn-play" class="icon-circle" onclick="togglePlay()" title="Play / Pause (Space)">
+                    <svg id="icon-play" width="13" height="13" viewBox="0 0 24 24" fill="currentColor">
+                      <path d="M8 5v14l11-7z"/>
+                    </svg>
+                  </button>
+                  <button class="dock-icon" onclick="stepFrame(1)" title="Next frame (.)" aria-label="Next frame">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <polyline points="9 18 15 12 9 6"></polyline>
+                    </svg>
+                  </button>
+                  <button class="dock-icon" onclick="seekRel(5)" title="Forward 5s (→)" aria-label="Forward 5 seconds">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <polyline points="13 17 18 12 13 7"></polyline>
+                      <polyline points="6 17 11 12 6 7"></polyline>
+                    </svg>
+                  </button>
+                </div>
+
+                <div class="transport-dock right">
+                  <button id="btn-mute" class="dock-icon" onclick="toggleMute()" title="Mute / Unmute (M)">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                      <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                      <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+                    </svg>
+                  </button>
+                  <button class="dock-icon" onclick="toggleFullscreen()" title="Fullscreen (F)">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                      <polyline points="15 3 21 3 21 9"></polyline>
+                      <polyline points="9 21 3 21 3 15"></polyline>
+                      <line x1="21" y1="3" x2="14" y2="10"></line>
+                      <line x1="3" y1="21" x2="10" y2="14"></line>
+                    </svg>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- Right: Clip Details + Queue & Downloads -->
+          <aside class="inspector-col">
+            <div class="form-section">
+              <div style="display:flex; align-items:center; justify-content:space-between;">
+                <span class="col-title">Clip Details</span>
+              </div>
+
+              <div class="two-col">
+                <div class="field">
+                  <label><span>Start</span></label>
+                  <input id="input-start" type="text" class="mono" value="00:00:00.0" oninput="updateTimelineVisuals()" ondblclick="jumpToInput('input-start')" title="Double-click to jump playhead here" />
+                </div>
+                <div class="field">
+                  <label><span>End</span></label>
+                  <input id="input-end" type="text" class="mono" value="00:00:15.0" oninput="updateTimelineVisuals()" ondblclick="jumpToInput('input-end')" title="Double-click to jump playhead here" />
+                </div>
+              </div>
+
+              <div class="field">
+                <label><span>File name</span></label>
+                <input id="input-filename" type="text" class="mono" value="clip.mp4" />
+              </div>
+
+              <div class="field">
+                <label><span>Quality</span></label>
+                <div class="seg">
+                  <button type="button" id="mode-copy" class="active" onclick="setQualityMode('copy')">Fast</button>
+                  <button type="button" id="mode-encode" onclick="setQualityMode('x264')">Frame-exact</button>
+                  <button type="button" id="mode-original" onclick="setQualityMode('original')">Original</button>
+                </div>
+                <div id="quality-hint" class="quality-hint"></div>
+              </div>
+
+              <div class="field">
+                <label><span>Folder</span></label>
+                <input id="input-output-dir" type="text" class="mono" />
+              </div>
+
+              <div style="display:grid; grid-template-columns:1fr 1.25fr; gap:10px;">
+                <button id="btn-add-queue" class="pill" style="background:var(--well); padding:0 12px;" onclick="addToQueue()">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path>
+                    <line x1="12" y1="10" x2="12" y2="16"></line>
+                    <line x1="9" y1="13" x2="15" y2="13"></line>
+                  </svg>
+                  Add to Queue
+                </button>
+                <button class="primary" onclick="extractSingleNow()">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                    <polyline points="7 10 12 15 17 10"></polyline>
+                    <line x1="12" y1="15" x2="12" y2="3"></line>
+                  </svg>
+                  Download Clip
+                </button>
+              </div>
+            </div>
+
+            <div class="tray-section">
+              <div class="tabs-head">
+                <div style="display:flex; align-items:center; gap:4px;">
+                  <button id="btn-extract-all" class="sm lime-btn hidden" onclick="extractQueue()">Download All</button>
+                  <button id="btn-retry-all-failed" class="sm lime-btn hidden" onclick="retryAllFailed()">Retry Failed</button>
+                  <button id="btn-clear-done" class="sm ghost hidden" onclick="clearDoneJobs()" title="Clear finished downloads from the list (files stay on disk)">Clear</button>
+                </div>
+                <div class="tab-bar">
+                  <button id="tab-queue-btn" class="tab-btn active" onclick="switchSideTab('queue')"><span>Queue (<span id="queue-count">0</span>)</span></button>
+                  <button id="tab-exports-btn" class="tab-btn" onclick="switchSideTab('exports')"><span>Downloads (<span id="jobs-summary">0</span>)</span></button>
+                </div>
+              </div>
+
+              <div id="queue-list" class="tab-body"></div>
+              <div id="jobs-list" class="tab-body hidden"></div>
+            </div>
+          </aside>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden">
+    <div id="toast-msg" style="flex:1;"></div>
+    <button class="ghost" onclick="hideToast()">Dismiss</button>
+  </div>
+
+  <script>
+    let appState = null;
+    let currentVideos = [];
+    let currentJobs = [];
+    let selectedVideo = null;
+    let selectedVideoId = null;
+    let videoDuration = 0;
+    let qualityMode = "copy";
+    let pollTimer = null;
+    let jobsTimer = null;
+    let previewStopAt = null;
+    let pendingSeekSec = null;
+    let clipQueue = [];
+    let activeSideTab = "queue";
+    let showOnboardingOverride = false;
+    let defaultClipsDir = "";
+    let homeDir = "";
+    let videoFps = 0;
+    let streamDims = null;
+    let viewStart = 0;
+    let viewEnd = 0; // 0 means "fit": the view ends at videoDuration
+    const durationById = {};
+    const prevJobStatuses = {};
+
+    const player = document.getElementById("player");
+
+    function showToast(msg, ok = false) {
+      const el = document.getElementById("toast");
+      el.classList.toggle("ok", ok);
+      document.getElementById("toast-msg").textContent = msg;
+      el.classList.remove("hidden");
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(hideToast, ok ? 3200 : 6000);
+    }
+    function hideToast() {
+      document.getElementById("toast").classList.add("hidden");
+    }
+
+    function fmtTime(sec) {
+      if (!Number.isFinite(sec) || sec < 0) sec = 0;
+      const h = Math.floor(sec / 3600);
+      const m = Math.floor((sec % 3600) / 60);
+      const s = (sec % 60).toFixed(1).padStart(4, "0");
+      return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${s}`;
+    }
+
+    function fmtDate(iso) {
+      if (!iso) return "";
+      const d = new Date(iso);
+      if (Number.isNaN(d.getTime())) return iso.slice(0, 10);
+      return d.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+    }
+
+    function fmtDateTime(iso) {
+      if (!iso) return "";
+      const d = new Date(iso);
+      if (Number.isNaN(d.getTime())) return iso.slice(0, 10);
+      return d.toLocaleString(undefined, { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+    }
+
+    function fmtDur(sec) {
+      if (!Number.isFinite(sec) || sec <= 0) return "";
+      const t = Math.round(sec);
+      const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), r = t % 60;
+      return h ? `${h}:${String(m).padStart(2, "0")}:${String(r).padStart(2, "0")}` : `${m}:${String(r).padStart(2, "0")}`;
+    }
+
+    function resLabel(w, h) {
+      if (!w || !h) return "";
+      const short = Math.min(w, h);
+      if (short >= 2160) return "4K";
+      if (short >= 1440) return "1440p";
+      if (short >= 1080) return "1080p";
+      if (short >= 720) return "720p";
+      return `${short}p`;
+    }
+
+    function parseFps(v) {
+      if (typeof v === "number") return v;
+      if (!v) return 0;
+      const [a, b] = String(v).split("/").map(Number);
+      return b ? a / b : a || 0;
+    }
+
+    function toDisplayPath(p) {
+      if (homeDir && p && (p === homeDir || p.startsWith(homeDir + "/"))) return "~" + p.slice(homeDir.length);
+      return p || "";
+    }
+
+    function showPathEnd(el) {
+      el.title = el.value;
+      requestAnimationFrame(() => { el.scrollLeft = el.scrollWidth; });
+    }
+
+    function esc(str) {
+      return String(str ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    }
+
+    function parseTimestamp(str) {
+      const parts = String(str).trim().split(":");
+      if (parts.length === 1) return parseFloat(parts[0]);
+      if (parts.length === 2) return parseInt(parts[0], 10) * 60 + parseFloat(parts[1]);
+      if (parts.length === 3) return parseInt(parts[0], 10) * 3600 + parseInt(parts[1], 10) * 60 + parseFloat(parts[2]);
+      return NaN;
+    }
+
+    function fmtBytes(bytes) {
+      if (!bytes && bytes !== 0) return "";
+      const units = ["B", "KB", "MB", "GB", "TB"];
+      let idx = 0, val = bytes;
+      while (val >= 1024 && idx < units.length - 1) { val /= 1024; idx++; }
+      return `${val.toFixed(idx >= 2 ? 1 : 0)} ${units[idx]}`;
+    }
+
+    async function api(url, opts = {}) {
+      const res = await fetch(url, opts);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+      return data;
+    }
+
+    function switchSideTab(tab) {
+      activeSideTab = tab;
+      document.getElementById("tab-queue-btn").classList.toggle("active", tab === "queue");
+      document.getElementById("tab-exports-btn").classList.toggle("active", tab === "exports");
+      document.getElementById("queue-list").classList.toggle("hidden", tab !== "queue");
+      document.getElementById("jobs-list").classList.toggle("hidden", tab !== "exports");
+      updateSideTabActions();
+    }
+
+    function updateSideTabActions() {
+      const failedCount = currentJobs.filter((j) => j.status === "failed").length;
+      const doneCount = currentJobs.filter((j) => j.status === "done").length;
+      document.getElementById("btn-extract-all").classList.toggle("hidden", activeSideTab !== "queue" || clipQueue.length === 0);
+      document.getElementById("btn-retry-all-failed").classList.toggle("hidden", activeSideTab !== "exports" || failedCount === 0);
+      document.getElementById("btn-clear-done").classList.toggle("hidden", activeSideTab !== "exports" || doneCount === 0);
+    }
+
+    async function refreshStatus() {
+      try {
+        const data = await api("/api/status");
+        appState = data;
+        defaultClipsDir = data.default_output_dir || "";
+        homeDir = data.home_dir || "";
+        const outEl = document.getElementById("input-output-dir");
+        const savedOut = localStorage.getItem("gphotos_clipper_outdir_v1");
+        if (!outEl.value) {
+          outEl.value = toDisplayPath(savedOut || defaultClipsDir);
+          showPathEnd(outEl);
+        }
+
+        const savedQuality = localStorage.getItem("gphotos_clipper_quality_v1");
+        if (savedQuality === "copy" || savedQuality === "x264" || savedQuality === "original") {
+          setQualityMode(savedQuality);
+        } else if (localStorage.getItem("gphotos_clipper_reencode_v1") === "1") {
+          setQualityMode("x264");
+        }
+
+        if (Array.isArray(data.queue)) {
+          clipQueue = data.queue;
+        } else {
+          try {
+            const localQ = JSON.parse(localStorage.getItem("gphotos_clipper_queue_v1") || "[]");
+            if (Array.isArray(localQ)) clipQueue = localQ;
+          } catch (_) {}
+        }
+
+        currentVideos = data.videos || [];
+        currentJobs = data.jobs || [];
+
+        const savedSel = localStorage.getItem("gphotos_clipper_selected_v1");
+        const savedMatch = savedSel ? currentVideos.find((v) => v.id === savedSel) : null;
+
+        renderStatus(data);
+        renderViews(data);
+        renderQueue();
+        renderVideoList(currentVideos);
+        renderJobs(currentJobs);
+
+        if (clipQueue.length === 0 && currentJobs.length > 0) {
+          switchSideTab("exports");
+        } else {
+          switchSideTab(activeSideTab);
+        }
+
+        if (savedMatch && selectedVideoId !== savedMatch.id) {
+          selectVideo(savedMatch, false);
+        }
+      } catch (err) {
+        showToast(err.message);
+      }
+    }
+
+    function renderStatus(data) {
+      const dot = document.getElementById("status-dot");
+      const text = document.getElementById("status-text");
+      if (!data.ffmpeg_path) {
+        dot.className = "status-dot err";
+        text.textContent = "ffmpeg missing";
+      } else if (!data.has_client_config) {
+        dot.className = "status-dot warn";
+        text.textContent = "Setup needed";
+      } else if (!data.signed_in) {
+        dot.className = "status-dot warn";
+        text.textContent = "Signed out";
+      } else {
+        dot.className = "status-dot ok";
+        text.textContent = "Connected · ffmpeg ready";
+      }
+
+      document.getElementById("btn-change-creds").classList.toggle("hidden", !data.signed_in);
+      document.getElementById("account-label").textContent = data.account_email || "Account";
+    }
+
+    function renderViews(data) {
+      const needOnboard = !data.signed_in || showOnboardingOverride;
+      document.getElementById("onboarding-view").classList.toggle("hidden", !needOnboard);
+      document.getElementById("main-view").classList.toggle("hidden", needOnboard);
+
+      document.getElementById("onboard-title").textContent = data.signed_in ? "Account" : "Connect Google Photos";
+      if (renderViews._hadConfig !== !!data.has_client_config) {
+        renderViews._hadConfig = !!data.has_client_config;
+        document.getElementById("setup-help").open = !data.has_client_config;
+      }
+      document.getElementById("signin-note").classList.toggle("hidden", !!data.signed_in);
+      document.getElementById("onboard-creds-status").textContent = data.has_client_config ? "Loaded" : "Required";
+      document.getElementById("onboard-creds-status").style.color = data.has_client_config ? "var(--ok)" : "var(--ink)";
+      document.getElementById("onboard-auth-status").textContent = data.signed_in ? "Connected" : "Waiting";
+      document.getElementById("onboard-auth-status").style.color = data.signed_in ? "var(--ok)" : "var(--ink-3)";
+
+      document.getElementById("btn-signin").disabled = !data.has_client_config;
+      document.getElementById("btn-signin").classList.toggle("hidden", !!data.signed_in);
+      document.getElementById("btn-logout").classList.toggle("hidden", !data.signed_in);
+      document.getElementById("btn-close-onboard").classList.toggle("hidden", !data.signed_in);
+      document.getElementById("btn-change-creds").classList.toggle("active", !!(data.signed_in && needOnboard));
+      document.getElementById("auth-hint").textContent = data.signed_in
+        ? (data.account_email ? `Signed in as ${data.account_email}` : "Signed in to Google Photos.")
+        : data.has_client_config
+          ? "Client JSON saved. Sign in to authorize Picker."
+          : "Load your OAuth JSON above first.";
+    }
+
+    function toggleOnboarding(force) {
+      showOnboardingOverride = typeof force === "boolean" ? force : !showOnboardingOverride;
+      if (appState) renderViews(appState);
+    }
+
+    async function uploadCredsFile(file) {
+      if (!file) return;
+      try {
+        const raw_json = await file.text();
+        await api("/api/credentials", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ raw_json }),
+        });
+        showToast("OAuth JSON saved locally.", true);
+        await refreshStatus();
+      } catch (err) {
+        showToast(err.message);
+      }
+    }
+
+    async function saveCredsPath() {
+      const file_path = document.getElementById("input-creds-path").value.trim();
+      if (!file_path) return;
+      try {
+        await api("/api/credentials", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ file_path }),
+        });
+        showToast("OAuth JSON loaded.", true);
+        await refreshStatus();
+      } catch (err) {
+        showToast(err.message);
+      }
+    }
+
+    async function startAuth() {
+      try {
+        const { auth_url } = await api("/api/auth/start");
+        window.location.href = auth_url;
+      } catch (err) {
+        showToast(err.message);
+      }
+    }
+
+    async function logout() {
+      await api("/api/auth/logout", { method: "POST" });
+      cancelPicker();
+      selectedVideoId = null;
+      selectedVideo = null;
+      currentVideos = [];
+      clipQueue = [];
+      try {
+        localStorage.removeItem("gphotos_clipper_queue_v1");
+        localStorage.removeItem("gphotos_clipper_selected_v1");
+      } catch (_) {}
+      showOnboardingOverride = false;
+      document.getElementById("workspace").classList.add("hidden");
+      document.getElementById("empty-studio").classList.remove("hidden");
+      await refreshStatus();
+    }
+
+    const PICK_BTN_IDLE_HTML = `
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+        <line x1="12" y1="5" x2="12" y2="19"></line>
+        <line x1="5" y1="12" x2="19" y2="12"></line>
+      </svg>
+      Pick Videos`;
+
+    function setPickBusy(busy, label = "Opening Google Photos…") {
+      ["btn-pick", "btn-pick-empty"].forEach((id) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.disabled = busy;
+        el.innerHTML = busy
+          ? `<span class="btn-spin"></span><span>${label}</span>`
+          : PICK_BTN_IDLE_HTML;
+      });
+    }
+
+    function showPickerHints(uri) {
+      const hasUri = !!uri;
+      const hintSide = document.getElementById("picker-hint");
+      const hintEmpty = document.getElementById("picker-hint-empty");
+      if (hasUri) {
+        document.getElementById("picker-reopen").href = uri;
+        document.getElementById("picker-reopen-empty").href = uri;
+      }
+      hintSide.classList.toggle("hidden", !hasUri);
+      hintEmpty.classList.toggle("hidden", !hasUri);
+    }
+
+    function cancelPicker() {
+      if (pollTimer) {
+        clearInterval(pollTimer);
+        pollTimer = null;
+      }
+      setPickBusy(false);
+      showPickerHints(null);
+      if (appState) renderStatus(appState);
+    }
+
+    async function startPicker() {
+      if (pollTimer) cancelPicker();
+      const statusDot = document.getElementById("status-dot");
+      const statusText = document.getElementById("status-text");
+      setPickBusy(true, "Opening Google Photos…");
+      statusDot.className = "status-dot warn";
+      statusText.textContent = "Opening Google Photos…";
+      try {
+        const { session_id, picker_uri, poll_interval } = await api("/api/picker/start", { method: "POST" });
+        setPickBusy(true, "Waiting for selection…");
+        showPickerHints(picker_uri);
+        statusText.innerHTML = `Waiting for selection… (<a href="${picker_uri}" target="_blank" rel="noopener" style="color:var(--ink); font-weight:600;">re-open</a>)`;
+        window.open(picker_uri, "_blank", "noopener");
+
+        pollTimer = setInterval(async () => {
+          try {
+            const res = await api(`/api/picker/poll?session_id=${encodeURIComponent(session_id)}`);
+            if (res.ready) {
+              cancelPicker();
+              currentVideos = res.videos || [];
+              const firstNewId = res.added_ids && res.added_ids[0];
+              const target = (firstNewId && currentVideos.find((v) => v.id === firstNewId))
+                || (selectedVideoId && currentVideos.find((v) => v.id === selectedVideoId))
+                || currentVideos[0];
+              renderVideoList(currentVideos);
+              if (target && target.id !== selectedVideoId) selectVideo(target, false);
+            }
+          } catch (err) {
+            cancelPicker();
+            showToast(err.message);
+          }
+        }, Math.max(2000, poll_interval * 1000));
+      } catch (err) {
+        cancelPicker();
+        showToast(err.message);
+      }
+    }
+
+    function jobBelongsToVideo(job, video) {
+      if (job.item_id) return job.item_id === video.id;
+      return job.source_name === video.filename;
+    }
+
+    function renderVideoList(videos = currentVideos) {
+      const list = document.getElementById("video-list");
+      const countEl = document.getElementById("source-count");
+      if (!list) return;
+
+      countEl.textContent = String(videos.length);
+      list.innerHTML = "";
+
+      videos.forEach((v) => {
+        const qCount = clipQueue.filter((c) => c.item_id === v.id).length;
+        const vJobs = currentJobs.filter((j) => jobBelongsToVideo(j, v));
+        const runCount = vJobs.filter((j) => j.status === "running" || j.status === "queued").length;
+        const failCount = vJobs.filter((j) => j.status === "failed").length;
+        const doneCount = vJobs.filter((j) => j.status === "done").length;
+
+        const row = document.createElement("div");
+        row.className = "source-row" + (v.id === selectedVideoId ? " active" : "");
+        row.dataset.id = v.id;
+        row.title = v.filename;
+        const dur = durationById[v.id] || v.duration;
+        const res = resLabel(v.width, v.height);
+        row.tabIndex = 0;
+        row.setAttribute("role", "button");
+        row.onclick = () => selectVideo(v, false);
+        row.onkeydown = (e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            selectVideo(v, false);
+          }
+        };
+
+        const statuses = [];
+        if (qCount > 0) statuses.push(`<span class="st-queued">${qCount} queued</span>`);
+        if (runCount > 0) statuses.push(`<span class="st-running">Downloading…</span>`);
+        if (failCount > 0) statuses.push(`<span class="st-failed">${failCount} failed</span>`);
+        if (doneCount > 0) statuses.push(`<span class="st-saved">✓ ${doneCount}</span>`);
+
+        row.innerHTML = `
+          <div class="source-thumb">
+            <img src="/api/video/${encodeURIComponent(v.id)}/thumb?v=2" alt="" loading="lazy" onerror="this.remove()" />
+            <span class="dur" ${dur ? "" : "hidden"}>${fmtDur(dur)}</span>
+          </div>
+          <div class="source-body">
+            <div class="source-top">
+              <div class="source-name">${esc(fmtDateTime(v.createTime) || v.filename)}</div>
+              <button type="button" class="source-remove" title="Remove from list" aria-label="Remove from list">✕</button>
+            </div>
+            <div class="source-file">${esc([res, v.filename].filter(Boolean).join(" · "))}</div>
+            ${statuses.length ? `<div class="source-meta"><span class="source-status">${statuses.join("")}</span></div>` : ""}
+          </div>
+        `;
+        row.querySelector(".source-remove").onclick = (e) => {
+          e.stopPropagation();
+          removeVideo(v.id);
+        };
+        list.appendChild(row);
+      });
+
+      if (videos.length > 0) {
+        document.getElementById("empty-studio").classList.add("hidden");
+        document.getElementById("workspace").classList.remove("hidden");
+      } else {
+        document.getElementById("empty-studio").classList.remove("hidden");
+        document.getElementById("workspace").classList.add("hidden");
+      }
+      if (!selectedVideoId && videos.length > 0) selectVideo(videos[0], false);
+    }
+
+    async function removeVideo(itemId) {
+      try {
+        const res = await api("/api/videos/remove", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ item_id: itemId }),
+        });
+        currentVideos = res.videos || [];
+        if (Array.isArray(res.queue)) {
+          clipQueue = res.queue;
+          try { localStorage.setItem("gphotos_clipper_queue_v1", JSON.stringify(clipQueue)); } catch (_) {}
+        }
+        if (selectedVideoId === itemId) {
+          selectedVideoId = null;
+          selectedVideo = null;
+          videoDuration = 0;
+          try { localStorage.removeItem("gphotos_clipper_selected_v1"); } catch (_) {}
+          player.pause();
+          player.removeAttribute("src");
+          player.load();
+          setMonitorLoading(false);
+          setMonitorError("");
+        }
+        renderQueue();
+        renderVideoList(currentVideos);
+        updateTimelineVisuals();
+      } catch (err) {
+        if (err.message === "HTTP 404") {
+          showToast("Restart the app server (Ctrl+C, ./start.sh) to enable removing videos.");
+        } else {
+          showToast(err.message);
+        }
+      }
+    }
+
+    function setMonitorError(msg) {
+      const overlay = document.getElementById("monitor-error");
+      const btnRetry = document.getElementById("btn-retry-probe");
+      if (!msg) {
+        overlay.classList.add("hidden");
+        btnRetry.classList.add("hidden");
+        document.getElementById("monitor-error-msg").textContent = "";
+      } else {
+        document.getElementById("monitor-error-msg").textContent = msg;
+        overlay.classList.remove("hidden");
+        btnRetry.classList.remove("hidden");
+      }
+    }
+
+    function setMonitorLoading(show, msg = "Loading video…") {
+      const el = document.getElementById("monitor-loading");
+      if (msg) document.getElementById("monitor-loading-msg").textContent = msg;
+      el.classList.toggle("hidden", !show);
+    }
+
+    function retrySelectedVideo() {
+      if (selectedVideo) selectVideo(selectedVideo, true);
+    }
+
+    function applyPresetClip(clip) {
+      if (!clip) return;
+      document.getElementById("input-start").value = fmtTime(clip.start_sec);
+      document.getElementById("input-end").value = fmtTime(clip.end_sec);
+      if (clip.filename) document.getElementById("input-filename").value = clip.filename;
+      setQualityMode(qualityModeFromFlags(clip.reencode, clip.prefer_original));
+      updateTimelineVisuals();
+      pendingSeekSec = clip.start_sec;
+      if (player.readyState >= 1) {
+        player.currentTime = Math.min(videoDuration || clip.start_sec, clip.start_sec);
+        pendingSeekSec = null;
+      }
+    }
+
+    async function selectVideo(video, forceRefresh = false, presetClip = null) {
+      selectedVideo = video;
+      selectedVideoId = video.id;
+      try { localStorage.setItem("gphotos_clipper_selected_v1", video.id); } catch (_) {}
+      document.querySelectorAll(".source-row").forEach((el) => {
+        el.classList.toggle("active", el.dataset.id === video.id);
+      });
+
+      document.getElementById("empty-studio").classList.add("hidden");
+      document.getElementById("workspace").classList.remove("hidden");
+      document.getElementById("video-title").textContent = fmtDateTime(video.createTime) || video.filename;
+      document.getElementById("video-title").title = video.filename;
+      videoFps = parseFps(video.fps);
+      streamDims = null;
+      setAspect(video.width, video.height);
+      updateQualityUI();
+
+      const stem = video.filename.replace(/\.[^.]+$/, "");
+      document.getElementById("input-filename").value = (presetClip && presetClip.filename) || `${stem}_clip.mp4`;
+
+      setMonitorError("");
+      setMonitorLoading(true, "Connecting to Google Photos…");
+      const metaEl = document.getElementById("meta-summary");
+      metaEl.textContent = "Loading…";
+
+      videoDuration = 0;
+      viewStart = 0;
+      viewEnd = 0;
+      document.getElementById("track-film").innerHTML = "";
+      document.getElementById("timeline-ruler").innerHTML = "";
+      pendingSeekSec = presetClip ? presetClip.start_sec : null;
+      document.getElementById("tc-current").textContent = "00:00:00.0";
+      document.getElementById("tc-total").textContent = "--:--:--.-";
+      player.pause();
+      player.removeAttribute("src");
+      player.load();
+
+      try {
+        const suffix = forceRefresh ? "?force=1" : "";
+        const probe = await api(`/api/video/${encodeURIComponent(video.id)}/probe${suffix}`);
+        if (selectedVideoId !== video.id) return;
+
+        if (probe.width && probe.height) streamDims = { w: probe.width, h: probe.height };
+        if (!videoFps) videoFps = parseFps(probe.fps);
+        if (!video.width && streamDims) setAspect(streamDims.w, streamDims.h);
+        const parts = [];
+        const ow = video.width || probe.width, oh = video.height || probe.height;
+        if (ow && oh) parts.push(`${ow}×${oh}`);
+        if (videoFps) parts.push(`${Math.round(videoFps * 100) / 100} fps`);
+        if (probe.duration) parts.push(fmtDur(probe.duration));
+        metaEl.textContent = parts.join(" · ");
+        updateQualityUI();
+
+        if (probe.duration) {
+          videoDuration = probe.duration;
+          if (!durationById[video.id]) {
+            durationById[video.id] = probe.duration;
+            const badge = document.querySelector(`.source-row[data-id="${CSS.escape(video.id)}"] .dur`);
+            if (badge) { badge.textContent = fmtDur(probe.duration); badge.hidden = false; }
+          }
+          refreshTimeline();
+          document.getElementById("tc-total").textContent = fmtTime(videoDuration);
+          if (presetClip) {
+            applyPresetClip(presetClip);
+          } else {
+            document.getElementById("input-start").value = "00:00:00.0";
+            document.getElementById("input-end").value = fmtTime(Math.min(videoDuration, 15));
+            updateTimelineVisuals();
+          }
+        }
+        setMonitorLoading(true, "Buffering preview…");
+        player.src = `/api/video/${encodeURIComponent(video.id)}/stream${forceRefresh ? "?t=" + Date.now() : ""}`;
+      } catch (err) {
+        if (selectedVideoId !== video.id) return;
+        setMonitorLoading(false);
+        metaEl.textContent = "Stream unavailable";
+        setMonitorError(err.message);
+        showToast(err.message);
+      }
+    }
+
+    player.addEventListener("waiting", () => {
+      if (player.getAttribute("src")) setMonitorLoading(true, "Buffering stream…");
+    });
+    player.addEventListener("canplay", () => setMonitorLoading(false));
+    player.addEventListener("loadeddata", () => setMonitorLoading(false));
+
+    player.addEventListener("error", () => {
+      if (!player.getAttribute("src")) return;
+      setMonitorLoading(false);
+      document.getElementById("meta-summary").textContent = "Stream error";
+      setMonitorError("Video stream failed or expired. Click Retry Stream to refresh.");
+    });
+
+    player.addEventListener("loadedmetadata", () => {
+      if (player.videoWidth && player.videoHeight) setAspect(player.videoWidth, player.videoHeight);
+      if (Number.isFinite(player.duration) && player.duration > 0) {
+        const changed = Math.abs(player.duration - videoDuration) > 0.05;
+        videoDuration = player.duration;
+        if (changed) refreshTimeline();
+        document.getElementById("tc-total").textContent = fmtTime(videoDuration);
+        if (pendingSeekSec !== null) {
+          player.currentTime = Math.min(videoDuration, Math.max(0, pendingSeekSec));
+          pendingSeekSec = null;
+        }
+        updateTimelineVisuals();
+      }
+    });
+
+    function updatePlayIcon(playing) {
+      document.getElementById("btn-play").innerHTML = playing
+        ? '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>'
+        : '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>';
+    }
+
+    player.addEventListener("play", () => updatePlayIcon(true));
+    player.addEventListener("pause", () => updatePlayIcon(false));
+    player.addEventListener("timeupdate", () => {
+      document.getElementById("tc-current").textContent = fmtTime(player.currentTime);
+      if (!dragMode && isZoomed()) {
+        const t = player.currentTime, span = viewSpan();
+        if (t > viewEndSec() || t < viewStart) setView(t - span * 0.1, t + span * 0.9);
+      }
+      updatePlayhead();
+      if (previewStopAt !== null && player.currentTime >= previewStopAt) {
+        player.pause();
+        previewStopAt = null;
+      }
+    });
+
+    function toggleMute() {
+      player.muted = !player.muted;
+      document.getElementById("btn-mute").innerHTML = player.muted
+        ? '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><line x1="23" y1="9" x2="17" y2="15"></line><line x1="17" y1="9" x2="23" y2="15"></line></svg>'
+        : '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path></svg>';
+    }
+
+    function toggleFullscreen() {
+      const stage = player.closest(".monitor-frame");
+      if (document.fullscreenElement) document.exitFullscreen();
+      else if (stage && stage.requestFullscreen) stage.requestFullscreen();
+    }
+
+    function setAspect(w, h) {
+      if (!w || !h) return;
+      document.getElementById("monitor-frame").style.setProperty("--ar", (w / h).toFixed(4));
+    }
+
+    function viewEndSec() { return viewEnd || videoDuration; }
+    function viewSpan() { return Math.max(0.001, viewEndSec() - viewStart); }
+    function isZoomed() { return videoDuration > 0 && viewSpan() < videoDuration - 0.01; }
+    function toPct(sec) { return ((sec - viewStart) / viewSpan()) * 100; }
+
+    function placeSpan(el, s, e, minPct = 0.4) {
+      const l = toPct(s), r = toPct(e);
+      if (r < 0 || l > 100) { el.style.display = "none"; return; }
+      el.style.display = "";
+      const left = Math.max(0, l), right = Math.min(100, r);
+      el.style.left = `${left}%`;
+      el.style.width = `${Math.max(minPct, right - left)}%`;
+      el.classList.toggle("cut-left", l < 0);
+      el.classList.toggle("cut-right", r > 100);
+    }
+
+    function placePlayhead(sec) {
+      const head = document.getElementById("timeline-playhead");
+      const pct = videoDuration > 0 ? toPct(sec) : 0;
+      head.style.display = pct < 0 || pct > 100 ? "none" : "";
+      head.style.left = `${Math.max(0, Math.min(100, pct))}%`;
+      const oh = document.getElementById("overview-head");
+      if (videoDuration > 0) oh.style.left = `${(sec / videoDuration) * 100}%`;
+    }
+
+    function updatePlayhead() {
+      placePlayhead(player.currentTime);
+    }
+
+    function updateTimelineVisuals() {
+      const s = parseTimestamp(document.getElementById("input-start").value);
+      const e = parseTimestamp(document.getElementById("input-end").value);
+      const pill = document.getElementById("slice-pill");
+      const rangeText = document.getElementById("slice-range");
+      const rangeEl = document.getElementById("timeline-range");
+      if (Number.isFinite(s) && Number.isFinite(e) && e > s) {
+        rangeText.textContent = `${fmtTime(s)} → ${fmtTime(e)}`;
+        pill.textContent = `${(e - s).toFixed(1)}s clip`;
+        if (videoDuration > 0) {
+          placeSpan(rangeEl, s, e);
+          const ov = document.getElementById("overview-range");
+          ov.style.left = `${(s / videoDuration) * 100}%`;
+          ov.style.width = `${Math.max(0.5, ((e - s) / videoDuration) * 100)}%`;
+        }
+      } else {
+        rangeText.textContent = "--:--:--.- → --:--:--.-";
+        pill.textContent = "Invalid range";
+        rangeEl.style.width = "0%";
+      }
+
+      const qLayer = document.getElementById("timeline-queued-layer");
+      qLayer.innerHTML = "";
+      if (videoDuration > 0) {
+        clipQueue.forEach((c, idx) => {
+          if (c.item_id !== selectedVideoId) return;
+          const div = document.createElement("div");
+          div.className = "track-queued";
+          placeSpan(div, c.start_sec, c.end_sec, 1.5);
+          div.title = `Load ${c.filename} (${fmtTime(c.start_sec)} → ${fmtTime(c.end_sec)})`;
+          div.addEventListener("mousedown", (ev) => ev.stopPropagation());
+          div.addEventListener("click", (ev) => {
+            ev.stopPropagation();
+            loadQueuedClip(idx);
+          });
+          qLayer.appendChild(div);
+        });
+      }
+    }
+
+    const track = document.getElementById("timeline-track");
+    const rangeBox = document.getElementById("timeline-range");
+    const handleIn = document.getElementById("handle-in");
+    const handleOut = document.getElementById("handle-out");
+    const hoverTip = document.getElementById("timeline-hover-tip");
+
+    let dragMode = null;
+    let dragAnchorSec = 0;
+    let dragStartX = 0;
+    let dragMoved = false;
+    let dragOrigStart = 0;
+    let dragOrigEnd = 0;
+    let lastSeekAt = 0;
+
+    function timeFromClientX(clientX) {
+      const rect = track.getBoundingClientRect();
+      const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+      return { ratio, sec: viewStart + ratio * viewSpan() };
+    }
+
+    function seekLive(sec, force = false) {
+      previewStopAt = null;
+      const clamped = Math.max(0, Math.min(videoDuration || sec, sec));
+      document.getElementById("tc-current").textContent = fmtTime(clamped);
+      placePlayhead(clamped);
+      const now = performance.now();
+      if (force || now - lastSeekAt > 65) {
+        lastSeekAt = now;
+        player.currentTime = clamped;
+      }
+    }
+
+    function updateHoverTip(clientX) {
+      if (!videoDuration) return;
+      const { ratio, sec } = timeFromClientX(clientX);
+      hoverTip.style.left = `${ratio * 100}%`;
+      hoverTip.textContent = fmtTime(sec);
+      hoverTip.classList.remove("hidden");
+      showPreviewAt(ratio, sec);
+    }
+
+    handleIn.addEventListener("mousedown", (e) => {
+      if (!videoDuration) return;
+      e.stopPropagation();
+      dragMode = "in";
+      handleIn.classList.add("active");
+      dragOrigEnd = parseTimestamp(document.getElementById("input-end").value) || videoDuration;
+    });
+
+    handleOut.addEventListener("mousedown", (e) => {
+      if (!videoDuration) return;
+      e.stopPropagation();
+      dragMode = "out";
+      handleOut.classList.add("active");
+      dragOrigStart = parseTimestamp(document.getElementById("input-start").value) || 0;
+    });
+
+    rangeBox.addEventListener("mousedown", (e) => {
+      if (!videoDuration) return;
+      if (e.target === handleIn || e.target === handleOut) return;
+      e.stopPropagation();
+      dragMode = "move";
+      dragStartX = e.clientX;
+      dragMoved = false;
+      const { sec } = timeFromClientX(e.clientX);
+      dragAnchorSec = sec;
+      dragOrigStart = parseTimestamp(document.getElementById("input-start").value) || 0;
+      dragOrigEnd = parseTimestamp(document.getElementById("input-end").value) || Math.min(videoDuration, 15);
+    });
+
+    track.addEventListener("mousedown", (e) => {
+      if (!videoDuration) return;
+      const { sec } = timeFromClientX(e.clientX);
+      if (e.shiftKey) {
+        dragMode = "new";
+        dragAnchorSec = sec;
+        document.getElementById("input-start").value = fmtTime(sec);
+        document.getElementById("input-end").value = fmtTime(Math.min(videoDuration, sec + 0.5));
+        updateTimelineVisuals();
+        seekLive(sec, true);
+      } else {
+        dragMode = "scrub";
+        seekLive(sec, true);
+      }
+    });
+
+    track.addEventListener("mousemove", (e) => updateHoverTip(e.clientX));
+    track.addEventListener("mouseleave", () => {
+      if (!dragMode) { hoverTip.classList.add("hidden"); previewEl.classList.add("hidden"); }
+    });
+
+    window.addEventListener("mousemove", (e) => {
+      if (!dragMode || !videoDuration) return;
+      updateHoverTip(e.clientX);
+      const { sec } = timeFromClientX(e.clientX);
+      const minGap = 0.2;
+
+      if (dragMode === "scrub") {
+        seekLive(sec, false);
+      } else if (dragMode === "in") {
+        const clamped = Math.max(0, Math.min(dragOrigEnd - minGap, sec));
+        document.getElementById("input-start").value = fmtTime(clamped);
+        updateTimelineVisuals();
+        seekLive(clamped, false);
+      } else if (dragMode === "out") {
+        const clamped = Math.min(videoDuration, Math.max(dragOrigStart + minGap, sec));
+        document.getElementById("input-end").value = fmtTime(clamped);
+        updateTimelineVisuals();
+        seekLive(clamped, false);
+      } else if (dragMode === "move") {
+        if (!dragMoved && Math.abs(e.clientX - dragStartX) <= 3) return;
+        if (!dragMoved) {
+          dragMoved = true;
+          rangeBox.classList.add("dragging");
+        }
+        const span = Math.max(minGap, dragOrigEnd - dragOrigStart);
+        let newStart = dragOrigStart + (sec - dragAnchorSec);
+        newStart = Math.max(0, Math.min(videoDuration - span, newStart));
+        document.getElementById("input-start").value = fmtTime(newStart);
+        document.getElementById("input-end").value = fmtTime(newStart + span);
+        updateTimelineVisuals();
+        seekLive(newStart, false);
+      } else if (dragMode === "new") {
+        const a = Math.min(dragAnchorSec, sec);
+        const b = Math.max(dragAnchorSec, sec);
+        document.getElementById("input-start").value = fmtTime(a);
+        document.getElementById("input-end").value = fmtTime(Math.max(a + minGap, b));
+        updateTimelineVisuals();
+        seekLive(sec, false);
+      }
+    });
+
+    window.addEventListener("mouseup", (e) => {
+      if (!dragMode) return;
+      const { sec } = timeFromClientX(e.clientX);
+      if (dragMode === "scrub") seekLive(sec, true);
+      else if (dragMode === "in") seekLive(parseTimestamp(document.getElementById("input-start").value), true);
+      else if (dragMode === "out") seekLive(parseTimestamp(document.getElementById("input-end").value), true);
+      else if (dragMode === "move") {
+        if (dragMoved) seekLive(parseTimestamp(document.getElementById("input-start").value), true);
+        else seekLive(sec, true);
+      }
+      rangeBox.classList.remove("dragging");
+      handleIn.classList.remove("active");
+      handleOut.classList.remove("active");
+      dragMode = null;
+      dragMoved = false;
+      hoverTip.classList.add("hidden");
+      previewEl.classList.add("hidden");
+    });
+
+    function stepFrame(dir) {
+      previewStopAt = null;
+      player.pause();
+      const fps = videoFps || 30;
+      const t = Math.max(0, Math.min(videoDuration || Infinity, player.currentTime + dir / fps));
+      player.currentTime = t;
+      placePlayhead(t);
+    }
+
+    // ---------- Timeline view: zoom, ruler, filmstrip, overview ----------
+    const previewEl = document.getElementById("timeline-preview");
+    const filmEl = document.getElementById("track-film");
+    const MIN_SPAN = 2;
+    let filmTimer = null;
+    let filmGen = 0;
+    let filmTiles = [];
+
+    function setView(start, end) {
+      if (!videoDuration) return;
+      let span = Math.max(Math.min(MIN_SPAN, videoDuration), end - start);
+      if (span >= videoDuration) {
+        viewStart = 0;
+        viewEnd = 0;
+      } else {
+        start = Math.max(0, Math.min(videoDuration - span, start));
+        viewStart = start;
+        viewEnd = start + span;
+      }
+      refreshTimeline();
+    }
+
+    function refreshTimeline() {
+      if (!videoDuration) return;
+      if (viewEnd && viewEnd > videoDuration) setView(viewStart, viewEnd);
+      renderRuler();
+      updateTimelineVisuals();
+      placePlayhead(player.currentTime);
+      renderOverview();
+      const zoom = videoDuration / viewSpan();
+      document.getElementById("zoom-level").textContent = zoom < 9.5 ? `${Math.round(zoom * 10) / 10}×` : `${Math.round(zoom)}×`;
+      document.getElementById("zoom-fit").disabled = !isZoomed();
+      document.getElementById("zoom-out").disabled = !isZoomed();
+      document.getElementById("zoom-in").disabled = viewSpan() <= MIN_SPAN + 0.01;
+      clearTimeout(filmTimer);
+      filmTimer = setTimeout(buildFilmstrip, 180);
+    }
+
+    function zoomBy(factor, anchorSec) {
+      if (!videoDuration) return;
+      const span = viewSpan();
+      if (anchorSec === undefined) {
+        const t = player.currentTime;
+        anchorSec = t >= viewStart && t <= viewEndSec() ? t : viewStart + span / 2;
+      }
+      const newSpan = Math.max(MIN_SPAN, Math.min(videoDuration, span * factor));
+      const start = anchorSec - (anchorSec - viewStart) * (newSpan / span);
+      setView(start, start + newSpan);
+    }
+
+    function zoomToClip() {
+      const s = parseTimestamp(document.getElementById("input-start").value);
+      const e = parseTimestamp(document.getElementById("input-end").value);
+      if (!Number.isFinite(s) || !Number.isFinite(e) || e <= s) return;
+      const pad = Math.max(0.5, (e - s) * 0.2);
+      setView(s - pad, e + pad);
+    }
+
+    function zoomFit() { setView(0, videoDuration); }
+
+    function niceStep(minSec) {
+      const steps = [0.1, 0.2, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200];
+      return steps.find((st) => st >= minSec) || 7200;
+    }
+
+    function fmtRuler(sec, step) {
+      const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60);
+      const sRaw = sec % 60;
+      const sStr = step < 1 ? sRaw.toFixed(1).padStart(4, "0") : String(Math.round(sRaw) % 60).padStart(2, "0");
+      return videoDuration >= 3600 ? `${h}:${String(m).padStart(2, "0")}:${sStr}` : `${m}:${sStr}`;
+    }
+
+    function renderRuler() {
+      const ruler = document.getElementById("timeline-ruler");
+      const width = track.clientWidth;
+      if (!width || !videoDuration) { ruler.innerHTML = ""; return; }
+      const span = viewSpan();
+      const step = niceStep((76 / width) * span);
+      const first = Math.ceil(viewStart / step) * step;
+      let html = "";
+      for (let t = first; t <= viewEndSec() + 1e-6; t += step) {
+        const pct = toPct(t);
+        if (pct < 2 || pct > 98) continue;
+        html += `<span style="left:${pct}%">${fmtRuler(t, step)}</span>`;
+      }
+      ruler.innerHTML = html;
+    }
+
+    function renderOverview() {
+      const ov = document.getElementById("timeline-overview");
+      ov.classList.toggle("hidden", !isZoomed());
+      if (!videoDuration) return;
+      const win = document.getElementById("overview-window");
+      win.style.left = `${(viewStart / videoDuration) * 100}%`;
+      win.style.width = `${Math.max(0.8, (viewSpan() / videoDuration) * 100)}%`;
+    }
+
+    function buildFilmstrip() {
+      if (!videoDuration || !selectedVideoId) return;
+      const width = track.clientWidth;
+      if (!width) return;
+      const frame = document.getElementById("monitor-frame");
+      const ar = parseFloat(getComputedStyle(frame).getPropertyValue("--ar")) || 1.7778;
+      const count = Math.max(4, Math.min(24, Math.round(width / (track.clientHeight * ar))));
+      const span = viewSpan();
+      const gen = ++filmGen;
+      const vid = selectedVideoId;
+      filmTiles = [];
+      filmEl.innerHTML = "";
+      for (let i = 0; i < count; i++) {
+        const t = Math.min(videoDuration - 0.3, viewStart + ((i + 0.5) * span) / count);
+        const tile = document.createElement("div");
+        tile.className = "loading";
+        filmEl.appendChild(tile);
+        filmTiles.push({ el: tile, t: Math.max(0, Math.round(t * 10) / 10), url: null });
+      }
+      const order = filmTiles.slice().sort((a, b) => Math.abs(a.t - player.currentTime) - Math.abs(b.t - player.currentTime));
+      let next = 0;
+      const pump = () => {
+        if (gen !== filmGen || next >= order.length) return;
+        const tile = order[next++];
+        const url = `/api/video/${encodeURIComponent(vid)}/frame?t=${tile.t}&w=192`;
+        const img = new Image();
+        img.onload = () => {
+          if (gen === filmGen) {
+            tile.url = url;
+            tile.el.style.backgroundImage = `url("${url}")`;
+            tile.el.classList.remove("loading");
+          }
+          pump();
+        };
+        img.onerror = pump;
+        img.src = url;
+      };
+      for (let k = 0; k < 3; k++) pump();
+    }
+
+    function showPreviewAt(ratio, sec) {
+      if (!filmTiles.length) { previewEl.classList.add("hidden"); return; }
+      const idx = Math.max(0, Math.min(filmTiles.length - 1, Math.floor(ratio * filmTiles.length)));
+      const tile = filmTiles[idx];
+      if (!tile || !tile.url) { previewEl.classList.add("hidden"); return; }
+      const frame = document.getElementById("monitor-frame");
+      const ar = parseFloat(getComputedStyle(frame).getPropertyValue("--ar")) || 1.7778;
+      const w = ar >= 1 ? 168 : 96;
+      previewEl.style.width = `${w}px`;
+      previewEl.style.height = `${Math.round(w / ar)}px`;
+      previewEl.style.backgroundImage = `url("${tile.url}")`;
+      const half = w / 2 + 2, tw = track.clientWidth;
+      previewEl.style.left = `${Math.max(half, Math.min(tw - half, ratio * tw))}px`;
+      previewEl.classList.remove("hidden");
+    }
+
+    track.addEventListener("wheel", (e) => {
+      if (!videoDuration) return;
+      if (e.ctrlKey || e.metaKey) {
+        e.preventDefault();
+        zoomBy(Math.exp(e.deltaY * 0.01), timeFromClientX(e.clientX).sec);
+      } else if (isZoomed() && (Math.abs(e.deltaX) > Math.abs(e.deltaY) || e.shiftKey)) {
+        e.preventDefault();
+        const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+        const span = viewSpan();
+        setView(viewStart + (d / track.clientWidth) * span, viewStart + (d / track.clientWidth) * span + span);
+      }
+    }, { passive: false });
+
+    const overviewEl = document.getElementById("timeline-overview");
+    let overviewDrag = false;
+    function overviewJump(clientX) {
+      const rect = overviewEl.getBoundingClientRect();
+      const sec = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width)) * videoDuration;
+      const span = viewSpan();
+      setView(sec - span / 2, sec + span / 2);
+    }
+    overviewEl.addEventListener("mousedown", (e) => { overviewDrag = true; overviewJump(e.clientX); });
+    window.addEventListener("mousemove", (e) => { if (overviewDrag) overviewJump(e.clientX); });
+    window.addEventListener("mouseup", () => { overviewDrag = false; });
+
+    let resizeTimer = null;
+    window.addEventListener("resize", () => {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(() => { renderRuler(); buildFilmstrip(); }, 200);
+    });
+
+    function seekRel(delta) {
+      previewStopAt = null;
+      player.currentTime = Math.max(0, player.currentTime + delta);
+    }
+    function togglePlay() {
+      previewStopAt = null;
+      if (player.paused) player.play();
+      else player.pause();
+    }
+    function markIn() {
+      document.getElementById("input-start").value = fmtTime(player.currentTime);
+      updateTimelineVisuals();
+    }
+    function markOut() {
+      document.getElementById("input-end").value = fmtTime(player.currentTime);
+      updateTimelineVisuals();
+    }
+    function jumpToInput(id) {
+      const t = parseTimestamp(document.getElementById(id).value);
+      if (Number.isFinite(t) && t >= 0) {
+        previewStopAt = null;
+        player.currentTime = t;
+      }
+    }
+    function previewClip() {
+      const s = parseTimestamp(document.getElementById("input-start").value);
+      const e = parseTimestamp(document.getElementById("input-end").value);
+      if (!Number.isFinite(s) || !Number.isFinite(e) || e <= s) {
+        showToast("Enter valid Start and End timestamps.");
+        return;
+      }
+      player.currentTime = s;
+      previewStopAt = e;
+      player.play();
+    }
+
+    function qualityFlags(mode = qualityMode) {
+      return {
+        reencode: mode === "x264",
+        prefer_original: mode === "original",
+      };
+    }
+
+    function qualityModeFromFlags(reencode, prefer_original) {
+      if (prefer_original) return "original";
+      if (reencode) return "x264";
+      return "copy";
+    }
+
+    function setQualityMode(mode) {
+      qualityMode = (mode === "x264" || mode === "original") ? mode : "copy";
+      try {
+        localStorage.setItem("gphotos_clipper_quality_v1", qualityMode);
+        localStorage.setItem("gphotos_clipper_reencode_v1", qualityMode === "x264" ? "1" : "0");
+      } catch (_) {}
+      document.getElementById("mode-copy").classList.toggle("active", qualityMode === "copy");
+      document.getElementById("mode-encode").classList.toggle("active", qualityMode === "x264");
+      document.getElementById("mode-original").classList.toggle("active", qualityMode === "original");
+      updateQualityUI();
+    }
+
+    function updateQualityUI() {
+      const v = selectedVideo || {};
+      const orig = resLabel(v.width, v.height);
+      const stream = streamDims ? resLabel(streamDims.w, streamDims.h) : "";
+      document.getElementById("mode-original").textContent = orig ? `Original · ${orig}` : "Original";
+      const copyOf = stream ? `Google's ${stream} streaming copy` : "Google's streaming copy";
+      const hints = {
+        copy: `Copies ${copyOf} without re-encoding, so it's near-instant. The cut starts at the nearest keyframe, which can be a moment before your Start.`,
+        x264: `Re-encodes ${copyOf} so the cut lands on the exact frame. Slower, still high quality.`,
+        original: `Copies your original${orig ? " " + orig : ""} upload untouched, at full quality. Slower: it may have to read the file from the beginning up to your End time.`,
+      };
+      document.getElementById("quality-hint").textContent = hints[qualityMode];
+    }
+
+    document.getElementById("input-output-dir").addEventListener("change", (e) => {
+      try { localStorage.setItem("gphotos_clipper_outdir_v1", e.target.value.trim()); } catch (_) {}
+    });
+    document.getElementById("input-output-dir").addEventListener("blur", (e) => showPathEnd(e.target));
+
+    function readClipInput() {
+      const start_sec = parseTimestamp(document.getElementById("input-start").value);
+      const end_sec = parseTimestamp(document.getElementById("input-end").value);
+      const filename = document.getElementById("input-filename").value.trim() || "clip.mp4";
+      if (!Number.isFinite(start_sec) || !Number.isFinite(end_sec) || start_sec < 0 || end_sec <= start_sec) {
+        throw new Error("End time must be greater than Start time.");
+      }
+      return { start_sec, end_sec, filename };
+    }
+
+    function persistQueue() {
+      const clean = clipQueue.map(({ item_id, source_name, start_sec, end_sec, filename, reencode, prefer_original }) => ({
+        item_id,
+        source_name,
+        start_sec,
+        end_sec,
+        filename,
+        reencode: !!reencode,
+        prefer_original: !!prefer_original,
+      }));
+      try { localStorage.setItem("gphotos_clipper_queue_v1", JSON.stringify(clean)); } catch (_) {}
+      fetch("/api/queue", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ queue: clean }),
+      }).catch(() => {});
+    }
+
+    function addToQueue() {
+      try {
+        if (!selectedVideoId) throw new Error("Select a video first.");
+        const clip = readClipInput();
+        const flags = qualityFlags();
+        clip.item_id = selectedVideoId;
+        clip.source_name = selectedVideo ? selectedVideo.filename : "";
+        clip.reencode = flags.reencode;
+        clip.prefer_original = flags.prefer_original;
+        clip._justAdded = true;
+        clipQueue.push(clip);
+        persistQueue();
+        switchSideTab("queue");
+        renderQueue();
+        renderVideoList();
+        updateTimelineVisuals();
+
+        const btn = document.getElementById("btn-add-queue");
+        if (!btn._idleHtml) btn._idleHtml = btn.innerHTML;
+        btn.classList.add("flash-ok");
+        btn.innerHTML = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg> Added`;
+        clearTimeout(btn._t);
+        btn._t = setTimeout(() => {
+          btn.classList.remove("flash-ok");
+          btn.innerHTML = btn._idleHtml;
+        }, 850);
+
+        const countEl = document.getElementById("queue-count");
+        countEl.classList.remove("pulse-count");
+        void countEl.offsetWidth;
+        countEl.classList.add("pulse-count");
+
+        const base = clip.filename.replace(/(_\d+)?(\.[^.]+)?$/, "");
+        const ext = (clip.filename.match(/\.[^.]+$/) || [".mp4"])[0];
+        document.getElementById("input-filename").value = `${base}_${clipQueue.length + 1}${ext}`;
+      } catch (err) {
+        showToast(err.message);
+      }
+    }
+
+    function loadQueuedClip(idx) {
+      const c = clipQueue[idx];
+      if (!c) return;
+      if (c.item_id === selectedVideoId) {
+        applyPresetClip(c);
+        return;
+      }
+      const video = currentVideos.find((v) => v.id === c.item_id);
+      if (!video) {
+        showToast("That video is not in the current session.");
+        return;
+      }
+      selectVideo(video, false, c);
+    }
+
+    function removeFromQueue(idx) {
+      clipQueue.splice(idx, 1);
+      persistQueue();
+      renderQueue();
+      renderVideoList();
+      updateTimelineVisuals();
+    }
+
+    function renderQueue() {
+      const list = document.getElementById("queue-list");
+      document.getElementById("queue-count").textContent = String(clipQueue.length);
+      updateSideTabActions();
+      list.innerHTML = "";
+
+      if (clipQueue.length === 0) {
+        list.innerHTML = `<div style="padding:26px 12px; text-align:center; color:var(--ink-3); font-size:12px;">No clips queued yet.</div>`;
+        return;
+      }
+
+      clipQueue.forEach((c, idx) => {
+        const div = document.createElement("div");
+        div.className = "flat-row queue-row" + (c._justAdded ? " anim-queue-in" : "");
+        c._justAdded = false;
+        div.style.display = "flex";
+        div.style.justifyContent = "space-between";
+        div.style.alignItems = "center";
+        div.style.gap = "8px";
+        div.title = "Click to load this clip into trimmer";
+        div.onclick = () => loadQueuedClip(idx);
+        const modeTag = c.prefer_original ? "Original" : (c.reencode ? "x264" : "Fast copy");
+        div.innerHTML = `
+          <div style="display:flex; align-items:center; gap:9px; min-width:0;">
+            <span style="width:8px; height:8px; border-radius:50%; background:var(--lime); border:1.5px solid var(--ink); flex-shrink:0;"></span>
+            <div style="min-width:0;">
+              <div style="font-size:12px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="${c.filename}">${c.filename}</div>
+              <div class="mono" style="font-size:11.5px; color:var(--ink-2);">${fmtTime(c.start_sec)} – ${fmtTime(c.end_sec)} (${(c.end_sec - c.start_sec).toFixed(1)}s) · ${modeTag}</div>
+              ${c.source_name ? `<div style="font-size:11.5px; color:var(--ink-3); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${c.source_name}</div>` : ""}
+            </div>
+          </div>
+          <button class="ghost sm" onclick="event.stopPropagation(); removeFromQueue(${idx})" title="Remove">✕</button>
+        `;
+        list.appendChild(div);
+      });
+      list.scrollTop = list.scrollHeight;
+    }
+
+    async function extractSingleNow() {
+      try {
+        const clip = readClipInput();
+        const flags = qualityFlags();
+        clip.item_id = selectedVideoId;
+        clip.reencode = flags.reencode;
+        clip.prefer_original = flags.prefer_original;
+        switchSideTab("exports");
+        await runExtract([clip]);
+      } catch (err) {
+        showToast(err.message);
+      }
+    }
+
+    async function extractQueue() {
+      if (!clipQueue.length) return;
+      const batch = [...clipQueue];
+      try {
+        switchSideTab("exports");
+        await runExtract(batch);
+        clipQueue = [];
+        persistQueue();
+        renderQueue();
+        renderVideoList();
+        updateTimelineVisuals();
+      } catch (err) {
+        showToast(err.message);
+      }
+    }
+
+    async function runExtract(clips) {
+      const fallbackItemId = selectedVideoId || (clips[0] && clips[0].item_id) || "";
+      if (!fallbackItemId) return;
+      const output_dir = document.getElementById("input-output-dir").value.trim();
+      const flags = qualityFlags();
+      await api("/api/extract", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          item_id: fallbackItemId,
+          output_dir,
+          reencode: flags.reencode,
+          prefer_original: flags.prefer_original,
+          clips,
+        }),
+      });
+      await pollJobs();
+    }
+
+    async function pollJobs() {
+      try {
+        const { jobs } = await api("/api/jobs");
+        renderJobs(jobs);
+      } catch (_) {}
+    }
+
+    function renderJobs(jobs) {
+      currentJobs = jobs || [];
+      renderVideoList(currentVideos);
+      const anyActive = currentJobs.some((j) => j.status === "running" || j.status === "queued");
+      if (anyActive && !jobsTimer) {
+        jobsTimer = setInterval(pollJobs, 900);
+      } else if (!anyActive && jobsTimer) {
+        clearInterval(jobsTimer);
+        jobsTimer = null;
+      }
+
+      const list = document.getElementById("jobs-list");
+      const doneCount = currentJobs.filter((j) => j.status === "done").length;
+      document.getElementById("jobs-summary").textContent = currentJobs.length ? `${doneCount}/${currentJobs.length}` : "0";
+      updateSideTabActions();
+
+      if (currentJobs.length === 0) {
+        list.innerHTML = `<div style="padding:26px 12px; text-align:center; color:var(--ink-3); font-size:12px;">No downloads yet.</div>`;
+        return;
+      }
+
+      const existing = new Map();
+      const keepIds = new Set(currentJobs.map((j) => j.id));
+      list.querySelectorAll("[data-job-id]").forEach((el) => {
+        if (keepIds.has(el.dataset.jobId)) existing.set(el.dataset.jobId, el);
+        else el.remove();
+      });
+      if (existing.size === 0) list.innerHTML = "";
+
+      currentJobs.forEach((j, idx) => {
+        const prev = prevJobStatuses[j.id];
+        const justFinished = (prev === "running" || prev === "queued") && j.status === "done";
+        prevJobStatuses[j.id] = j.status;
+
+        let div = existing.get(j.id);
+        if (!div) {
+          div = document.createElement("div");
+          div.className = "flat-row";
+          div.dataset.jobId = j.id;
+        }
+        const refNode = list.children[idx] || null;
+        if (div.parentNode !== list || div !== refNode) {
+          list.insertBefore(div, refNode);
+        }
+
+        const name = j.output_path.split("/").pop();
+        const sizeLabel = j.output_bytes ? fmtBytes(j.output_bytes) : "";
+        let statusHtml = "";
+        if (j.status === "running") {
+          statusHtml = `<span class="mono" style="color:var(--ink); background:var(--lime); padding:1px 7px; border-radius:999px; font-size:11.5px; font-weight:600;">${j.progress}%</span>`;
+        } else if (j.status === "queued") {
+          statusHtml = `<span style="color:var(--ink-3); font-size:11.5px;">Queued</span>`;
+        } else if (j.status === "done") {
+          statusHtml = `<span style="font-size:11.5px;"><span style="color:var(--ok); font-weight:600;">Downloaded</span>${sizeLabel ? `<span style="color:var(--ink-3);"> · ${sizeLabel}</span>` : ""}</span>`;
+        } else {
+          statusHtml = `<span style="color:var(--err); font-size:11.5px; font-weight:600;">Failed</span>`;
+        }
+
+        const isActive = j.status === "running" || j.status === "queued";
+        const actionHtml =
+          j.status === "done"
+            ? `<button class="row-finder" onclick="revealJob('${j.id}')" title="Reveal in Finder">Finder ↗</button>`
+            : j.status === "failed"
+              ? `<button class="sm lime-btn" onclick="retryJob('${j.id}')">Retry</button>`
+              : "";
+
+        div.innerHTML = `
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+            <span style="font-size:12px; font-weight:600; color:var(--ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="${j.output_path}">${name}</span>
+            <span style="flex-shrink:0;">${statusHtml}</span>
+          </div>
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:3px;">
+            <span class="mono" style="font-size:11.5px; color:var(--ink-3);">
+              ${fmtTime(j.start_sec)} · ${j.duration_sec.toFixed(1)}s · ${j.prefer_original ? "Original" : (j.reencode ? "x264" : "Fast copy")}
+            </span>
+            ${actionHtml}
+          </div>
+          ${j.error ? `<div class="mono" style="font-size:11.5px; color:var(--err); background:var(--err-soft); padding:5px 7px; border-radius:7px; margin-top:6px; max-height:60px; overflow-y:auto; overflow-wrap:anywhere;">${j.error}</div>` : ""}
+          ${isActive ? `<div class="prog-track"><div class="prog-fill" style="width:${j.progress}%"></div></div>` : ""}
+        `;
+
+        if (justFinished) {
+          div.classList.remove("anim-job-done");
+          void div.offsetWidth;
+          div.classList.add("anim-job-done");
+          showToast(`Downloaded ${name}`, true);
+        }
+      });
+    }
+
+    async function retryJob(job_id) {
+      try {
+        await api("/api/jobs/retry", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ job_id }),
+        });
+        await pollJobs();
+      } catch (err) {
+        showToast(err.message);
+      }
+    }
+
+    async function retryAllFailed() {
+      try {
+        await api("/api/jobs/retry", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ all_failed: true }),
+        });
+        await pollJobs();
+      } catch (err) {
+        showToast(err.message);
+      }
+    }
+
+    async function clearDoneJobs() {
+      try {
+        const data = await api("/api/jobs/clear-done", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: "{}",
+        });
+        renderJobs(data.jobs || []);
+        showToast("Cleared finished downloads from the list", true);
+      } catch (err) {
+        showToast(err.message);
+      }
+    }
+
+    async function revealJob(job_id) {
+      await api("/api/reveal", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ job_id }),
+      });
+    }
+
+    const dz = document.getElementById("dropzone");
+    dz.addEventListener("dragover", (e) => { e.preventDefault(); dz.classList.add("dragover"); });
+    dz.addEventListener("dragleave", () => dz.classList.remove("dragover"));
+    dz.addEventListener("drop", (e) => {
+      e.preventDefault();
+      dz.classList.remove("dragover");
+      if (e.dataTransfer.files.length) uploadCredsFile(e.dataTransfer.files[0]);
+    });
+
+    document.addEventListener("keydown", (e) => {
+      if (["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName)) return;
+      if (document.getElementById("workspace").classList.contains("hidden")) return;
+      if (e.code === "Space") { e.preventDefault(); togglePlay(); }
+      else if (e.key === "i" || e.key === "I") { e.preventDefault(); markIn(); }
+      else if (e.key === "o" || e.key === "O") { e.preventDefault(); markOut(); }
+      else if (e.key === "m" || e.key === "M") { e.preventDefault(); toggleMute(); }
+      else if (e.key === "f" || e.key === "F") { e.preventDefault(); toggleFullscreen(); }
+      else if (e.key === "ArrowLeft") { e.preventDefault(); seekRel(-5); }
+      else if (e.key === "ArrowRight") { e.preventDefault(); seekRel(5); }
+      else if (e.key === ",") { e.preventDefault(); stepFrame(-1); }
+      else if (e.key === ".") { e.preventDefault(); stepFrame(1); }
+      else if (e.key === "+" || e.key === "=") { e.preventDefault(); zoomBy(0.5); }
+      else if (e.key === "-" || e.key === "_") { e.preventDefault(); zoomBy(2); }
+      else if (e.key === "z" || e.key === "Z") { e.preventDefault(); zoomToClip(); }
+      else if (e.key === "0") { e.preventDefault(); zoomFit(); }
+    });
+
+    refreshStatus();
+  </script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+# Your Google OAuth client, sign-in tokens, picker session and history
+.secrets/
+client_secret*.json
+
+# Exported clips
+clips/
+
+__pycache__/
+*.pyc
+.DS_Store
