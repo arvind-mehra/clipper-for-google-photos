@@ -1,5 +1,7 @@
 # Clipper for Google Photos
 
+![Clipper for Google Photos: a video from Google Photos with a 9-second clip selected on the filmstrip timeline](docs/screenshot.png)
+
 Clipper lets you cut a clip out of a Google Photos video without downloading the whole file. It streams the video from Google Photos, you scrub to the part you want and mark a start and an end, and ffmpeg downloads only that part. Handy for long videos, where downloading everything to keep a few seconds takes a while.
 
 It's a small web app that runs on your own computer. You need Python, ffmpeg and your own Google OAuth client (setup below).
